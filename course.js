@@ -4,6 +4,8 @@ const $=(s,r=document)=>r.querySelector(s), view=$('#view'), {page,root}=documen
 const KEY='learn-vllm-done';
 let done={};try{done=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(done))}catch(e){}};
+/* Before labs and quizzes had their own mark, a lesson that was done was completely done. */
+if(!done._v){for(const id of Object.keys(done))for(const k of pages(root).keys(id))done[k]=1;done._v=2}
 
 /* Lesson 5: continuous batching. One prefill step, then one step per token. */
 const JOBS=[['A',7],['B',3],['C',5],['D',4],['E',6],['F',3]];
@@ -20,10 +22,8 @@ function drawSim(){
 }
 function start(l){
   if($('#slots')){$('#slots').addEventListener('input',drawSim);drawSim()}
-  const mark=$('#mark'),lbl=()=>mark.textContent=done[l.id]?'Done (undo)':'Mark as done';lbl();
-  mark.onclick=()=>{done[l.id]?delete done[l.id]:done[l.id]=1;save();lbl();menu(l.id)};
-  $('#quiz').addEventListener('change',e=>{const k=+e.target.name.slice(1),q=l.quiz[k],ok=+e.target.value===q.a,f=$('#fb'+k);f.className='fb '+(ok?'ok':'no');f.textContent=(ok?'Correct. ':'Not quite. ')+(ok?q.why:'Think again, or look back at the lesson.')});
-  const fr=$('#lab');if(fr){fr.addEventListener('load',theme);fr.src=fr.dataset.src}
+  $('#quiz').addEventListener('change',e=>{const k=+e.target.name.slice(1),q=l.quiz[k],ok=+e.target.value===q.a,f=$('#fb'+k);f.className='fb '+(ok?'ok':'no');f.textContent=(ok?'Correct. ':'Not quite. ')+(ok?q.why:'Think again, or look back at the lesson.');
+    if(l.quiz.every((x,n)=>{const r=$(`[name=q${n}]:checked`);return r&&+r.value===x.a}))tick(l.id+'/quiz',true)});
 }
 function theme(){const f=$('#lab');if(f)f.contentWindow.postMessage({labTheme:document.documentElement.dataset.theme||''},'*')}
 const themeWatch=new MutationObserver(theme);themeWatch.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
@@ -33,7 +33,19 @@ view.addEventListener('click',e=>{const b=e.target.closest('.copy');if(!b)return
   try{navigator.clipboard.writeText(b.nextElementSibling.textContent).then(()=>say('Copied'),()=>say('Select the text'))}catch(x){say('Select the text')}});
 /* The lesson menu: a column on a wide screen, a drawer on a phone. */
 const side=$('#side'),burger=$('#menu');
-const menu=id=>{side.innerHTML=pages(root,done).nav(id);const a=$('[aria-current]',side);if(a)side.scrollTop=a.offsetTop-side.clientHeight/2};
+let part='';
+const menu=(id,keep)=>{const open=keep&&[...side.querySelectorAll('.grp')].flatMap((d,i)=>d.open?[i]:[]),y=side.scrollTop;side.innerHTML=pages(root,done).nav(id,part,open);const a=$('[aria-current]',side);side.scrollTop=keep?y:a?a.offsetTop-side.clientHeight/2:0};
+const tick=(key,on)=>{if(on)done[key]=1;else delete done[key];save();menu(shown,true)};
+side.addEventListener('change',e=>{const k=e.target.dataset.key;if(k){tick(k,e.target.checked);$(`[data-key="${k}"]`,side).focus()}});
+side.addEventListener('click',e=>{if(e.target.closest('a'))drawer(false)});
+view.addEventListener('click',e=>{const a=e.target.closest('[data-done]');if(a)tick(a.dataset.done,true)});
+/* Show the lesson, its lab or its quiz. The lab loads when it is opened for the first time. */
+function step(top){
+  const was=part,m=location.hash.match(/(?:^#the-|\/)(lab|quiz)$/);part=m&&$('#the-'+m[1])?m[1]:'';
+  document.body.dataset.view=part||'read';
+  const f=$('#lab');if(part==='lab'&&f&&!f.src){f.addEventListener('load',theme);f.src=f.dataset.src}
+  if(top||was!==part)scrollTo(0,0);
+}
 const drawer=on=>{document.body.classList.toggle('open',on);burger.setAttribute('aria-expanded',on);if(on)side.focus()};
 burger.onclick=()=>drawer(!document.body.classList.contains('open'));
 $('#shade').onclick=()=>drawer(false);
@@ -66,23 +78,25 @@ function contents(){
   document.querySelectorAll('article h2[id]').forEach(h=>spy.observe(h));
 }
 /* build.js wrote this page already. Draw it again only if it differs: the home page shows progress. */
-let shown=page;
+let shown=page,started=false;
 function show(id){
   const l=LESSONS.find(x=>x.id===id);
+  const fresh=id!==shown;
   if(id!==shown||id==='home')view.innerHTML=pages(root,done)(id);
   if(id!==shown){document.title=pageTitle(id);scrollTo(0,0);view.focus({preventScroll:true})}
-  shown=id;document.body.dataset.page=id;drawer(false);menu(id);contents();if(l)start(l);
+  shown=id;document.body.dataset.page=id;drawer(false);if(l&&(fresh||!started)){started=true;start(l)}
+  step(fresh);document.title=(part==='lab'?'Lab: ':part==='quiz'?'Quiz: ':'')+pageTitle(id);menu(id);contents();
 }
-const wanted=()=>{const h=location.hash.slice(1);return h==='glossary'||LESSONS.some(l=>l.id===h)?h:page};
+const wanted=()=>{const h=location.hash.slice(1).split('/')[0];return h==='glossary'||LESSONS.some(l=>l.id===h)?h:page};
 if(self!==top){
   /* Inside a frame, stay in one file and switch pages with the hash. */
   document.body.classList.add('framed');
-  document.addEventListener('click',e=>{const h=e.target.closest('.toc a');if(h){e.preventDefault();document.getElementById(h.hash.slice(1)).scrollIntoView();return}const a=e.target.closest('a[data-id]');if(a){e.preventDefault();location.hash=a.dataset.id}});
+  document.addEventListener('click',e=>{const h=e.target.closest('.toc a');if(h){e.preventDefault();document.getElementById(h.hash.slice(1)).scrollIntoView();return}const a=e.target.closest('a[data-id]');if(a){e.preventDefault();location.hash=a.dataset.id+(a.dataset.part?'/'+a.dataset.part:'')}});
   addEventListener('hashchange',()=>show(location.hash==='#home'?'home':wanted()));show(wanted());
 }else{
   /* Old links such as index.html#basics go to the page of that lesson. */
-  const go=()=>{const w=wanted();if(w!==page){location.replace(`${root}lessons/${w}.html`);return true}};
-  addEventListener('hashchange',go);if(!go())show(page);
+  const go=()=>{const w=wanted();if(w!==page){location.replace(`${root}lessons/${w}.html${location.hash.includes('/')?'#the-'+location.hash.split('/')[1]:''}`);return true}};
+  addEventListener('hashchange',()=>{if(!go())show(page)});if(!go())show(page);
   addEventListener('pageshow',e=>{if(e.persisted&&page==='home'){try{done=JSON.parse(localStorage.getItem(KEY))||{}}catch(x){}show(page)}});
 }
 }

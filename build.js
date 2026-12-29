@@ -50,7 +50,7 @@ ${id==='home'?search+'\n':''}<meta name="description" content="${d}">
 <meta property="og:url" content="${url(id)}">
 <link rel="icon" href="${root}favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#00463c">
-<script>try{const t=self===top&&localStorage.getItem('learn-vllm-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>document.documentElement.dataset.js=1;try{const t=self===top&&localStorage.getItem('learn-vllm-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="${root}course.css">
 </head>
