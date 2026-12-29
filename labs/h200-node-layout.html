@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>H200 Node Layout</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#f6f5f0;--panel:#ffffff;--fg:#1c2230;--mut:#5a6477;--line:#d6d3c8;--soft:#eeece4;
+  --gpu:#d5eddd;--gpu-s:#2b8a57;--cpu:#e3e0f5;--cpu-s:#5a4fc2;--pci:#fbebc8;--pci-s:#b0741a;
+  --nvs:#d6e6fa;--nvs-s:#2a6cc2;--nic:#fbdad2;--nic-s:#c2452d;--sto:#e8e6dd;--sto-s:#6a6556;
+  --hi:#f2b705;--ok:#1f7247;--bad:#c2452d;--warn:#b0741a;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#13161c;--panel:#1b1f28;--fg:#e8eaf0;--mut:#9ba5b8;--line:#303644;--soft:#242934;
+  --gpu:#173a28;--gpu-s:#55c488;--cpu:#2a2650;--cpu-s:#9a90ff;--pci:#43330f;--pci-s:#e5a94a;
+  --nvs:#15305a;--nvs-s:#6aa8f5;--nic:#4a2219;--nic-s:#f08a74;--sto:#2a2d36;--sto-s:#a8a290;
+  --hi:#ffd23d;--ok:#55c488;--bad:#f08a74;--warn:#e5a94a;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#13161c;--panel:#1b1f28;--fg:#e8eaf0;--mut:#9ba5b8;--line:#303644;--soft:#242934;
+  --gpu:#173a28;--gpu-s:#55c488;--cpu:#2a2650;--cpu-s:#9a90ff;--pci:#43330f;--pci-s:#e5a94a;
+  --nvs:#15305a;--nvs-s:#6aa8f5;--nic:#4a2219;--nic-s:#f08a74;--sto:#2a2d36;--sto-s:#a8a290;
+  --hi:#ffd23d;--ok:#55c488;--bad:#f08a74;--warn:#e5a94a;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:600 22px/1.2 "Space Grotesk",Inter,system-ui,sans-serif;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 14px;max-width:70ch}
+.tabs{display:flex;gap:6px;margin:10px 0 12px;flex-wrap:wrap}
+.tab,.btn{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.tab[aria-selected="true"],.btn[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.btn:focus-visible,.tab:focus-visible,.part:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.bar{display:flex;gap:8px 18px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.bar .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.chk{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.sw{width:18px;height:4px;border-radius:2px;display:inline-block}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media (min-width:1050px){.grid{grid-template-columns:minmax(0,1fr) 310px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.scroll{overflow-x:auto}
+.scroll svg{display:block;min-width:0;width:100%;height:auto}
+.part{cursor:pointer}
+.part rect.b{stroke-width:1.5}
+.part:hover rect.b{stroke-width:3}
+.part.sel rect.b{stroke:var(--hi)!important;stroke-width:4}
+.part.dim{opacity:.22}
+.ln{fill:none;stroke-linecap:round}
+.ln.pcie{stroke:var(--pci-s);stroke-width:2}
+.ln.nvl{stroke:var(--nvs-s);stroke-width:1;opacity:.42}
+.ln.net{stroke:var(--nic-s);stroke-width:3}
+.ln.upi{stroke:var(--cpu-s);stroke-width:3;stroke-dasharray:6 4}
+.ln.dim{opacity:.08}
+.ln.hot{stroke:var(--hi)!important;opacity:1!important;stroke-width:3.5!important;stroke-dasharray:8 5;animation:flow 1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-26}}
+.off{display:none}
+svg text{fill:var(--fg);font-family:Inter,system-ui,sans-serif}
+.t1{font-size:12px;font-weight:600}.t2{font-size:11px;fill:var(--mut)}@media(max-width:640px){.t2{font-size:12.5px}}
+.lab{font-size:12px;fill:var(--mut)}
+.panel h2{font:600 17px/1.25 "Space Grotesk",Inter,system-ui,sans-serif;margin:0 0 6px}
+.panel p{margin:6px 0}
+.panel .k{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-top:10px}
+.tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--mut);background:var(--soft)}
+.note{font-size:12px;color:var(--mut)}
+.sc{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+.scbox{margin-top:10px;padding:10px 12px;border-left:4px solid var(--hi);background:var(--soft);border-radius:6px;min-height:48px}
+.ladder{display:grid;gap:8px;margin-top:8px}
+.row{display:grid;grid-template-columns:150px minmax(0,1fr) 120px;gap:10px;align-items:center}
+@media (max-width:620px){.row{grid-template-columns:100px minmax(0,1fr) 84px;gap:6px;font-size:12px}}
+.track{background:var(--soft);border-radius:4px;height:16px;overflow:hidden}
+.fill{height:100%;border-radius:4px;min-width:3px}
+.val{font-variant-numeric:tabular-nums;text-align:right;font-size:13px}
+.legend{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:8px}
+.fix{border:1px solid var(--warn);border-radius:8px;padding:8px 10px;margin-top:12px;font-size:13px}
+[hidden]{display:none!important}
+</style>
+<link rel="stylesheet" href="lab.css">
+</head>
+<body>
+<div class="wrap">
+<h1>8 x H200 node: hardware layout</h1>
+<p class="sub">Click any part to see what it is and why it matters for sizing. Switch layers on and off, then play a traffic scenario to see which path the data takes.</p>
+
+<div class="tabs" role="tablist">
+  <button class="tab" role="tab" id="tab1" aria-selected="true" data-view="one">One node</button>
+  <button class="tab" role="tab" id="tab2" aria-selected="false" data-view="two">Two nodes (Kimi TP8 PP2)</button>
+  <button class="tab" role="tab" id="tab3" aria-selected="false" data-view="bw">Bandwidth ladder</button>
+</div>
+
+<section id="v-one">
+  <div class="bar">
+    <span class="lbl">Layers</span>
+    <label class="chk"><input type="checkbox" id="l-pcie" checked><span class="sw" style="background:var(--pci-s)"></span>PCIe</label>
+    <label class="chk"><input type="checkbox" id="l-nvl" checked><span class="sw" style="background:var(--nvs-s)"></span>NVLink</label>
+    <label class="chk"><input type="checkbox" id="l-net" checked><span class="sw" style="background:var(--nic-s)"></span>Network (InfiniBand)</label>
+  </div>
+  <div class="bar">
+    <span class="lbl">Play a scenario</span>
+    <button class="btn" data-sc="tp" aria-pressed="false">TP8 all-reduce</button>
+    <button class="btn" data-sc="pp" aria-pressed="false">Send to another node</button>
+    <button class="btn" data-sc="rdma" aria-pressed="false">GPUDirect RDMA</button>
+    <button class="btn" data-sc="load" aria-pressed="false">Load weights from disk</button>
+    <button class="btn" data-sc="kv" aria-pressed="false">Memory budget</button>
+    <button class="btn" data-sc="none" aria-pressed="false">Reset</button>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <div class="scroll"><svg id="node" viewBox="0 0 960 560" role="img" aria-label="Block diagram of an 8 GPU H200 node: two CPUs, four PCIe switches, eight GPUs, eight network cards, four NVSwitch chips and storage"></svg></div>
+      <div class="legend">
+        <span><b style="color:var(--gpu-s)">■</b> GPU</span><span><b style="color:var(--nvs-s)">■</b> NVSwitch</span>
+        <span><b style="color:var(--pci-s)">■</b> PCIe switch</span><span><b style="color:var(--nic-s)">■</b> NIC / network</span>
+        <span><b style="color:var(--cpu-s)">■</b> CPU</span><span>Blue lines: every GPU links to all 4 NVSwitch chips (32 drawn)</span><span><b style="color:var(--sto-s)">■</b> storage and other</span>
+      </div>
+      <div class="scbox" id="scbox">Pick a scenario above, or click a part of the diagram.</div>
+    </div>
+    <aside class="card panel" id="panel" aria-live="polite"></aside>
+  </div>
+</section>
+
+<section id="v-two" hidden>
+  <div class="bar">
+    <span class="lbl">Layout</span>
+    <button class="btn" data-m="good" aria-pressed="true">TP8 x PP2 (recommended)</button>
+    <button class="btn" data-m="bad" aria-pressed="false">TP16 across nodes (avoid)</button>
+    <button class="btn" data-m="ep" aria-pressed="false">EP16 across nodes (load-test first)</button>
+  </div>
+  <div class="grid">
+    <div class="card"><div class="scroll"><svg id="two" viewBox="0 0 960 440" role="img" aria-label="Two H200 nodes joined by an InfiniBand leaf switch"></svg></div></div>
+    <aside class="card panel" id="panel2" aria-live="polite"></aside>
+  </div>
+</section>
+
+<section id="v-bw" hidden>
+  <div class="card">
+    <h2 style="font:600 17px 'Space Grotesk',Inter,sans-serif;margin:0 0 4px">Same job, five different pipes</h2>
+    <p class="note" style="margin:0 0 8px">Per GPU, one direction, in GB/s. NVIDIA quotes NVLink as 900 GB/s for both directions together, which is 450 GB/s each way.</p>
+    <div class="ladder" id="ladder"></div>
+    <div class="fix"><b>A common mistake.</b> NVLink is often called about 18x faster than InfiniBand, comparing 900 with 50. That mixes two different units: NVIDIA's 900 GB/s counts both directions together (450 each way), and a 400 Gb/s NIC is 50 GB/s each way. Like for like it is about <b>9x</b> (450 against 50). The conclusion is the same: keep tensor parallel inside the node.</div>
+    <p class="note" style="margin-top:10px">Memory (HBM) is not a link between devices, so it is shown only to give the scale: weights and KV cache are read from it on every token.</p>
+  </div>
+</section>
+
+<p class="note" style="margin-top:14px">Reference design: NVIDIA DGX H200 class (8 x H200 SXM on an HGX board). Dell, HPE, Supermicro and cloud providers differ in CPU model, number of NICs and drives. Main figures: <a href="https://docs.nvidia.com/dgx/dgxh100-user-guide/introduction-to-dgxh100.html" target="_blank" rel="noopener">NVIDIA DGX H100/H200 user guide</a>. Check the datasheet of your own server.</p>
+</div>
+
+<script>
+(function(){
+var NS='http://www.w3.org/2000/svg';
+function E(tag,attrs,parent,text){var e=document.createElementNS(NS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;if(parent)parent.appendChild(e);return e;}
+
+/* ---------- info text ---------- */
+var VERIFY='Based on the NVIDIA DGX H200 reference design. Your server may differ, so check its datasheet.';
+var INFO={
+ gpu:{t:'H200 GPU (x8)',tag:'Accelerator',what:'The chip that runs the model. It holds the weights and the KV cache in its own fast memory (HBM3e).',
+  spec:['141 GB HBM3e per GPU, 4.8 TB/s memory bandwidth','NVLink 4: 18 links, 900 GB/s total (450 each way)','FP8 supported natively; FP4 is not native on H200 (verify)','8 GPUs = 1,128 GB per node'],
+  why:'Usable memory per GPU in our formula = 141 x 0.9 - 5 = 121.9 GB. A model fits if weights / (TP x PP) is below that. Kimi K3 (1,400 GB) does not fit one node (1,128 GB).'},
+ nvs:{t:'NVSwitch (x4)',tag:'GPU to GPU fabric',what:'A switch chip for NVLink. Every GPU connects to every NVSwitch, so any GPU reaches any other at full NVLink speed (all-to-all).',
+  spec:['4 chips per node; each GPU spreads its 18 links across them (about 5, 4, 4, 5)','450 GB/s each way per GPU (900 total)'],
+  why:'This is why tensor parallel (TP) is fast inside one node: the all-reduce after every layer runs on NVLink. Do not stretch TP across nodes.'},
+ pcie:{t:'PCIe Gen5 switch (x4)',tag:'Connects GPUs, NICs and CPU',what:'Each switch joins two GPUs, two NICs and a link up to a CPU. It lets a NIC talk to a GPU directly without going through CPU memory.',
+  spec:['PCIe Gen5 x16: about 64 GB/s each way','Typical layout: 2 GPUs + 2 NICs per switch; it varies by vendor'],
+  why:'It is the path for GPUDirect RDMA (GPU to network) and for weights loading from the CPU side. Slower than NVLink, faster than the network.'},
+ nic:{t:'ConnectX-7 NIC (x8)',tag:'Compute network card',what:'One network card per GPU. It carries traffic between nodes: pipeline parallel, expert parallel, distributed training.',
+  spec:['400 Gb/s = 50 GB/s each way, per NIC','InfiniBand NDR or 400G Ethernet (cards support both)','Port speed alone does not give throughput: it needs RDMA and a well-built fabric'],
+  why:'About 9x slower per direction than NVLink. Cross-node traffic must be small and infrequent: pipeline parallel sends only activations between stages.'},
+ fabric:{t:'InfiniBand fabric',tag:'Between nodes',what:'The network that joins the nodes: cables to a leaf switch, then spine switches in a bigger cluster. It uses RDMA, so a NIC writes straight into another node\'s GPU memory.',
+  spec:['8 x 400 Gb/s links per node (one per GPU)','Keep all nodes of one model in the same zone / placement group'],
+  why:'Kimi K3 on two nodes: TP8 inside each node, PP2 across this fabric. In rented cloud, ask for same-zone nodes on one InfiniBand fabric.'},
+ cpu:{t:'CPU (x2)',tag:'Host processors',what:'The host brain: runs the OS, the vLLM scheduler, tokenizer, data loading, and drives the GPUs. It is not on the fast GPU-to-GPU path.',
+  spec:['2 x Intel Xeon Platinum 8480C, 56 cores each (112 total)','2 TB DDR5 RAM in total (1 TB per socket)','Each CPU owns two PCIe switches: this is a NUMA split'],
+  why:'Pin each vLLM worker to the CPU next to its GPU. A slow tokenizer or an overloaded CPU can cap throughput even when GPUs are idle.'},
+ upi:{t:'CPU to CPU link (UPI)',tag:'Between sockets',what:'The link that joins the two CPUs. GPU traffic that has to cross it is slower and uses the CPUs.',
+  spec:['Intel UPI between the two sockets'],why:'Another reason to keep GPU-to-GPU traffic on NVLink, not through the CPUs.'},
+ nvme:{t:'NVMe data drives (8)',tag:'Local fast storage',what:'Local SSDs for model files, caches and scratch data.',
+  spec:['8 x 3.84 TB U.2 NVMe in DGX H200 class'],
+  why:'Loading time = model size / read speed. Kimi K3 weights are 1,400 GB. Measure the real read speed; do not assume it. Shared network storage is often slower than local NVMe.'},
+ os:{t:'OS drives (2)',tag:'Boot',what:'Mirrored drives that hold the operating system.',spec:['2 x 1.9 TB NVMe'],why:'Keep model files off them. They are small and carry the OS.'},
+ snic:{t:'Storage / in-band NICs (2)',tag:'Storage and management network',what:'Two dual-port ConnectX-7 cards for the storage network and the in-band network, separate from the 8 compute NICs.',
+  spec:['2 x dual-port ConnectX-7'],why:'Model downloads and shared storage go here, so they do not compete with GPU-to-GPU traffic on the compute fabric.'},
+ bmc:{t:'BMC',tag:'Out-of-band management',what:'A small computer on the board with its own network port. You use it to power the node on and off, see sensors and open a remote console, even when the OS is down.',
+  spec:['Own Ethernet port, own firmware'],why:'It is how a runbook restarts a failed node remotely. Keep its network private.'},
+ psu:{t:'Power supplies',tag:'Power and cooling',what:'Redundant power supplies. An 8-GPU node draws a large amount of power and needs rack power and cooling planned for it.',
+  spec:['Up to about 10.2 kW per DGX H200 node (spec maximum)'],why:'Power and cooling are part of the owned cost per node-hour. A rack that cannot supply this limits how many nodes you can place.'}
+};
+
+function panel(el,key){
+  var d=INFO[key];if(!d){return;}
+  var h='<h2>'+d.t+'</h2><span class="tag">'+d.tag+'</span><p>'+d.what+'</p><div class="k">Specs</div><ul style="margin:4px 0 0;padding-left:18px">';
+  d.spec.forEach(function(s){h+='<li>'+s+'</li>';});
+  h+='</ul><div class="k">Why it matters for sizing</div><p>'+d.why+'</p><p class="note">'+VERIFY+'</p>';
+  el.innerHTML=h;
+}
+
+/* ---------- one node diagram ---------- */
+/* Phones get their own layout. Turning the phone redraws the page. */
+var mq=matchMedia('(max-width:640px)'),P=mq.matches;mq.addEventListener('change',function(){location.reload();});
+var svg=document.getElementById('node');
+if(P)svg.setAttribute('viewBox','0 0 360 736');
+var parts={},lines=[];
+function part(id,x,y,w,h,cls,l1,l2,l3,info){
+  var g=E('g',{'class':'part','tabindex':'0','role':'button','aria-label':l1+(l2?' '+l2:'')},svg);
+  g.dataset.id=id;g.dataset.info=info;
+  E('rect',{'class':'b',x:x,y:y,width:w,height:h,rx:7,fill:'var(--'+cls+')',stroke:'var(--'+cls+'-s)'},g);
+  var cx=x+w/2,n=(l2?1:0)+(l3?1:0)+1,ty=y+h/2-(n-1)*7+4;
+  E('text',{x:cx,y:ty,'text-anchor':'middle','class':'t1'},g,l1);
+  if(l2)E('text',{x:cx,y:ty+14,'text-anchor':'middle','class':'t2'},g,l2);
+  if(l3)E('text',{x:cx,y:ty+28,'text-anchor':'middle','class':'t2'},g,l3);
+  parts[id]=g;return g;
+}
+function line(kind,a,b,x1,y1,x2,y2){
+  var l=typeof x1==='string'?E('path',{d:x1,'class':'ln '+kind},svg):E('line',{x1:x1,y1:y1,x2:x2,y2:y2,'class':'ln '+kind},svg);
+  l.dataset.kind=kind;l.dataset.a=a;l.dataset.b=b;lines.push(l);return l;
+}
+if(P){
+  var gy=function(j){return 74+j*104;};
+  line('pcie','cpu0','sw0','M138 56V89');line('pcie','cpu0','sw1','M100 56V225H112');
+  line('pcie','cpu1','sw3','M138 496V465');line('pcie','cpu1','sw2','M100 496V329H112');
+  line('upi','cpu0','cpu1','M174 56V496');
+  for(var a=0;a<4;a++)for(var b=0;b<2;b++){
+    var n=2*a+b,cy=gy(a)+22+b*50;
+    line('pcie','sw'+a,'nic'+n,112,cy,88,cy);line('pcie','sw'+a,'gpu'+n,164,cy,184,cy);line('net','nic'+n,'fabric',44,cy,26,cy);
+    for(var c=0;c<4;c++)line('nvl','gpu'+n,'nvs'+c,250,cy+(c-1.5)*6,290,gy(c)+47+(n-3.5)*5);
+  }
+  part('cpu0',36,10,322,46,'cpu','CPU 0','56 cores, 1 TB of memory',null,'cpu');part('cpu1',36,496,322,46,'cpu','CPU 1','56 cores, 1 TB of memory',null,'cpu');
+  E('text',{x:180,y:69,'class':'lab'},svg,'UPI');
+  for(var e=0;e<4;e++){
+    part('sw'+e,112,gy(e)+10,52,74,'pci','PCIe','switch '+e,null,'pcie');part('nvs'+e,290,gy(e)+20,68,54,'nvs','NVSwitch','chip '+e,null,'nvs');
+    for(var f=0;f<2;f++){var m=2*e+f;part('nic'+m,44,gy(e)+f*50,44,44,'nic','NIC','400G',null,'nic');part('gpu'+m,184,gy(e)+f*50,66,44,'gpu','GPU '+m,'141 GB',null,'gpu');}
+  }
+  var fb=part('fabric',2,74,24,406,'nic','InfiniBand to other nodes, 8 x 400 Gb/s',null,null,'fabric');
+  fb.querySelector('text').setAttribute('transform','rotate(-90 14 277)');
+  E('text',{x:2,y:564,'class':'lab'},svg,'Attached to the CPUs over PCIe:');
+  part('nvme',2,572,174,46,'sto','8 x 3.84 TB NVMe','local data, model cache',null,'nvme');part('os',184,572,174,46,'sto','2 x 1.9 TB NVMe','OS drives',null,'os');
+  part('snic',2,626,174,46,'sto','2 x ConnectX-7','storage network',null,'snic');part('bmc',184,626,174,46,'sto','BMC','remote management',null,'bmc');
+  part('psu',2,680,356,46,'sto','Power supplies','up to about 10.2 kW',null,'psu');
+  E('rect',{x:166,y:56,width:16,height:440,fill:'transparent','class':'part'},svg).addEventListener('click',function(){select('upi');});
+}else{
+/* lines first (drawn under the boxes) */
+var G=function(j){return 240*j;};
+/* CPUs */
+var cpu0x=100,cpu1x=580,cpuw=280;
+line('pcie','cpu0','sw0',190,65,120,105);line('pcie','cpu0','sw1',290,65,360,105);
+line('pcie','cpu1','sw2',670,65,600,105);line('pcie','cpu1','sw3',770,65,840,105);
+line('upi','cpu0','cpu1',cpu0x+cpuw,40,cpu1x,40);
+var gpuCx=[],nicCx=[];
+for(var j=0;j<4;j++){
+  var g=G(j);
+  nicCx[2*j]=g+24;gpuCx[2*j]=g+86;gpuCx[2*j+1]=g+158;nicCx[2*j+1]=g+216;
+  line('pcie','sw'+j,'nic'+(2*j),g+24,135,g+24,165);
+  line('pcie','sw'+j,'gpu'+(2*j),g+86,135,g+86,165);
+  line('pcie','sw'+j,'gpu'+(2*j+1),g+158,135,g+158,165);
+  line('pcie','sw'+j,'nic'+(2*j+1),g+216,135,g+216,165);
+}
+for(var i=0;i<8;i++){
+  for(var k=0;k<4;k++){
+    var nx=G(k)+120+(i-3.5)*14;
+    line('nvl','gpu'+i,'nvs'+k,gpuCx[i],245,nx,310);
+  }
+  line('net','nic'+i,'fabric',nicCx[i],245,nicCx[i],400);
+}
+/* boxes */
+part('cpu0',cpu0x,15,cpuw,50,'cpu','CPU 0','Xeon 8480C · 56 cores · 1 TB DDR5',null,'cpu');
+part('cpu1',cpu1x,15,cpuw,50,'cpu','CPU 1','Xeon 8480C · 56 cores · 1 TB DDR5',null,'cpu');
+var up=E('text',{x:480,y:34,'text-anchor':'middle','class':'lab'},svg,'UPI');
+for(var j2=0;j2<4;j2++){
+  var gg=G(j2);
+  part('sw'+j2,gg+20,105,200,30,'pci','PCIe Gen5 switch '+j2,null,null,'pcie');
+  part('nic'+(2*j2),gg+4,165,40,80,'nic','NIC','C-X7','400G','nic');
+  part('gpu'+(2*j2),gg+52,165,68,80,'gpu','GPU '+(2*j2),'H200','141 GB','gpu');
+  part('gpu'+(2*j2+1),gg+124,165,68,80,'gpu','GPU '+(2*j2+1),'H200','141 GB','gpu');
+  part('nic'+(2*j2+1),gg+196,165,40,80,'nic','NIC','C-X7','400G','nic');
+  part('nvs'+j2,gg+45,310,150,45,'nvs','NVSwitch '+j2,'NVLink 4',null,'nvs');
+}
+/* relabel NIC numbers on hover title */
+part('fabric',10,400,940,30,'nic','InfiniBand NDR 400 Gb/s x 8 ports  →  leaf switch  →  other nodes',null,null,'fabric');
+E('text',{x:10,y:462,'class':'lab'},svg,'Attached to the CPUs over PCIe, not on the GPU fabric:');
+part('nvme',10,472,230,60,'sto','8 x 3.84 TB NVMe','local data / model cache',null,'nvme');
+part('os',250,472,170,60,'sto','2 x 1.9 TB NVMe','OS drives',null,'os');
+part('snic',430,472,210,60,'sto','2 x ConnectX-7','storage / in-band network',null,'snic');
+part('bmc',650,472,120,60,'sto','BMC','remote management',null,'bmc');
+part('psu',780,472,170,60,'sto','Power supplies','up to ~10.2 kW',null,'psu');
+/* upi click: make an invisible hit area */
+var upihit=E('rect',{x:cpu0x+cpuw,y:26,width:cpu1x-cpu0x-cpuw,height:28,fill:'transparent','class':'part'},svg);
+upihit.addEventListener('click',function(){select('upi');});
+}
+/* titles for NIC/GPU numbers */
+Object.keys(parts).forEach(function(id){
+  var m=/^(nic|gpu|nvs|sw)(\d)$/.exec(id);
+  if(m){var t=E('title',{},parts[id],({nic:'NIC ',gpu:'GPU ',nvs:'NVSwitch ',sw:'PCIe switch '})[m[1]]+m[2]);}
+});
+
+/* ---------- selection and scenarios ---------- */
+var panelEl=document.getElementById('panel'),scbox=document.getElementById('scbox');
+var selected=null,scenario='none';
+function select(key){
+  selected=key;
+  Object.keys(parts).forEach(function(id){parts[id].classList.toggle('sel',parts[id].dataset.info===key&&parts[id].dataset.id===lastClickId);});
+  panel(panelEl,key);
+}
+var lastClickId=null;
+svg.addEventListener('click',function(e){
+  var g=e.target.closest('.part');if(!g||!g.dataset||!g.dataset.info)return;
+  lastClickId=g.dataset.id;select(g.dataset.info);
+});
+svg.addEventListener('keydown',function(e){
+  if(e.key!=='Enter'&&e.key!==' ')return;
+  var g=e.target.closest('.part');if(!g||!g.dataset.info)return;e.preventDefault();
+  lastClickId=g.dataset.id;select(g.dataset.info);
+});
+function all(p){var a=[];for(var i=0;i<8;i++)a.push(p+i);return a;}
+var SC={
+ tp:{ids:all('gpu').concat(['nvs0','nvs1','nvs2','nvs3']),kinds:['nvl'],
+  txt:'<b>Tensor parallel inside the node.</b> After every layer, the 8 GPUs add up their partial results (all-reduce). This runs on NVLink through the 4 NVSwitch chips at 450 GB/s each way per GPU. It happens about twice per layer, so it must stay on the fastest link. That is why TP8 lives inside one node.'},
+ pp:{ids:['gpu7','sw3','nic7','fabric'],kinds:['pcie','net'],
+  txt:'<b>Pipeline stage boundary.</b> The last layers on this node finish; the result (the activations, small) goes GPU → PCIe switch → NIC → InfiniBand to the next node. It happens once per stage per token, not every layer. For Kimi K3 (layers 1–46 on node A, 47–93 on node B) this is the only traffic that crosses the network. All 8 GPUs do the same in parallel, one NIC each.'},
+ rdma:{ids:['gpu0','sw0','nic0','fabric'],kinds:['pcie','net'],
+  txt:'<b>GPUDirect RDMA.</b> The NIC reads GPU memory directly through the PCIe switch, with no copy through CPU RAM. The CPU is not on the path (see it dimmed). This is why each GPU has its own NIC under the same PCIe switch.'},
+ load:{ids:['nvme','os','cpu0','sw0','gpu0','gpu1','snic'],kinds:['pcie'],
+  txt:'<b>Loading weights at startup.</b> Files are read from NVMe (or arrive over the storage NIC), pass through CPU memory, then through a PCIe switch into GPU memory. Time = model size / the slowest link in this chain. Kimi K3 is 1,400 GB: measure the real speed on your hardware before promising a start-up time.'},
+ kv:{ids:all('gpu'),kinds:[],
+  txt:'<b>Memory budget.</b> Per GPU: 141 GB, of which our rule of thumb gives 121.9 GB usable. Per node: 8 x 141 = 1,128 GB (8 x 121.9 = 975.2 GB usable). GLM 5.3 FP8 (753 GB) fits one node, with 975.2 - 753 = 222.2 GB left for KV cache. Kimi K3 (1,400 GB) needs 2 nodes: 16 x 121.9 - 1,400 = 550.4 GB for KV cache.'}
+};
+function applyScenario(name){
+  scenario=name;
+  document.querySelectorAll('[data-sc]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.sc===name));});
+  var s=SC[name];
+  Object.keys(parts).forEach(function(id){parts[id].classList.toggle('dim',!!s&&s.ids.indexOf(id)<0);});
+  lines.forEach(function(l){
+    var on=!!s&&s.kinds.indexOf(l.dataset.kind)>=0&&s.ids.indexOf(l.dataset.a)>=0&&s.ids.indexOf(l.dataset.b)>=0;
+    l.classList.toggle('hot',on);l.classList.toggle('dim',!!s&&!on);
+  });
+  scbox.innerHTML=s?s.txt:'Pick a scenario above, or click a part of the diagram.';
+  if(!s)document.querySelectorAll('[data-sc="none"]').forEach(function(b){b.setAttribute('aria-pressed','false');});
+  applyLayers();
+}
+document.querySelectorAll('[data-sc]').forEach(function(b){b.addEventListener('click',function(){applyScenario(b.dataset.sc==='none'?'none':b.dataset.sc);});});
+function applyLayers(){
+  var on={pcie:document.getElementById('l-pcie').checked,nvl:document.getElementById('l-nvl').checked,net:document.getElementById('l-net').checked};
+  lines.forEach(function(l){var k=l.dataset.kind;if(k==='upi')return;l.classList.toggle('off',!on[k]&&!l.classList.contains('hot'));});
+}
+['l-pcie','l-nvl','l-net'].forEach(function(id){document.getElementById(id).addEventListener('change',applyLayers);});
+select('gpu');lastClickId='gpu0';parts.gpu0.classList.add('sel');
+
+/* ---------- two-node view ---------- */
+var two=document.getElementById('two'),panel2=document.getElementById('panel2');
+var tl=[],tb=[];
+function node(y,name,label){
+  if(P){
+    E('rect',{x:2,y:y,width:356,height:164,rx:10,fill:'var(--soft)',stroke:'var(--line)'},two);E('text',{x:14,y:y+20,'class':'t1'},two,name);
+    for(var q=0;q<8;q++){var qx=14+(q%4)*84,qy=y+30+(q>3?42:0);E('rect',{x:qx,y:qy,width:80,height:36,rx:6,fill:'var(--gpu)',stroke:'var(--gpu-s)'},two);E('text',{x:qx+40,y:qy+22,'text-anchor':'middle','class':'t1'},two,'GPU '+q);}
+    E('rect',{x:14,y:y+118,width:332,height:34,rx:6,fill:'var(--nvs)',stroke:'var(--nvs-s)'},two);
+    return E('text',{x:180,y:y+139,'text-anchor':'middle','class':'t2'},two,label);
+  }
+  E('rect',{x:30,y:y,width:900,height:120,rx:10,fill:'var(--soft)',stroke:'var(--line)'},two);
+  E('text',{x:44,y:y+20,'class':'t1'},two,name);
+  for(var i=0;i<8;i++){
+    E('rect',{x:60+i*108,y:y+34,width:92,height:38,rx:6,fill:'var(--gpu)',stroke:'var(--gpu-s)'},two);
+    E('text',{x:106+i*108,y:y+58,'text-anchor':'middle','class':'t1'},two,'GPU '+i);
+  }
+  var nv=E('rect',{x:60,y:y+84,width:840,height:24,rx:6,fill:'var(--nvs)',stroke:'var(--nvs-s)'},two);
+  var tx=E('text',{x:480,y:y+101,'text-anchor':'middle','class':'t2'},two,label);
+  return tx;
+}
+var txA,txB;
+(function(){
+  if(P){
+    two.setAttribute('viewBox','0 0 360 478');
+    for(var q=0;q<8;q++){var x0=26+q*44;tl.push(E('line',{x1:x0,y1:174,x2:x0,y2:204,'class':'ln net'},two));tl.push(E('line',{x1:x0,y1:250,x2:x0,y2:280,'class':'ln net'},two));}
+    E('rect',{x:2,y:204,width:356,height:46,rx:8,fill:'var(--nic)',stroke:'var(--nic-s)'},two);
+    E('text',{x:180,y:223,'text-anchor':'middle','class':'t1'},two,'InfiniBand leaf switch');E('text',{x:180,y:240,'text-anchor':'middle','class':'t2'},two,'400 Gb/s = 50 GB/s each way per link');
+    txA=node(10,'Node A (layers 1–46)','');txB=node(280,'Node B (layers 47–93)','');
+    E('text',{x:180,y:464,'text-anchor':'middle','class':'lab'},two,'Eight network links per node, one per GPU.');return;
+  }
+  for(var i=0;i<8;i++){
+    var x=106+i*108;
+    tl.push(E('line',{x1:x,y1:140,x2:x,y2:200,'class':'ln net'},two));
+    tl.push(E('line',{x1:x,y1:240,x2:x,y2:300,'class':'ln net'},two));
+  }
+  E('rect',{x:30,y:200,width:900,height:40,rx:8,fill:'var(--nic)',stroke:'var(--nic-s)'},two);
+  E('text',{x:480,y:225,'text-anchor':'middle','class':'t1'},two,'InfiniBand leaf switch (400 Gb/s = 50 GB/s each way per link)');
+  txA=node(20,'Node A (layers 1–46)','NVSwitch / NVLink: 450 GB/s each way per GPU');
+  txB=node(300,'Node B (layers 47–93)','NVSwitch / NVLink: 450 GB/s each way per GPU');
+  E('text',{x:480,y:432,'text-anchor':'middle','class':'lab'},two,'Eight NIC links per node, one per GPU. Kimi K3 = 93 layers.');
+})();
+var MODES={
+ good:{col:'var(--ok)',w:3,dash:'',a:'TP8 all-reduce stays on NVLink',b:'TP8 all-reduce stays on NVLink',
+  h:'TP8 x PP2: recommended',p:['Inside each node: tensor parallel over 8 GPUs, on NVLink.','Between nodes: pipeline parallel. Only the activations at the stage boundary cross the network, once per token.','GPUs per copy = 8 x 2 = 16; weights per GPU = 1,400 / 16 = 87.5 GB (fits under 121.9).'],
+  v:'Good fit: heavy traffic stays on the fast link, light traffic crosses the slow one.'},
+ bad:{col:'var(--bad)',w:4.5,dash:'',a:'TP16: every all-reduce crosses the network',b:'TP16: every all-reduce crosses the network',
+  h:'TP16 across two nodes: avoid',p:['Tensor parallel needs an all-reduce about twice per layer. With 93 layers that is roughly 186 network round trips for every forward step.','Each of those goes over a link about 9x slower per direction than NVLink.','The GPUs spend their time waiting for the network.'],
+  v:'Bad fit: heavy traffic on the slow link. Weights would fit (1,400 / 16 = 87.5 GB), but speed would not.'},
+ ep:{col:'var(--warn)',w:3.5,dash:'8 5',a:'EP16: experts spread over 16 GPUs',b:'EP16: experts spread over 16 GPUs',
+  h:'EP16 across two nodes: load-test first',p:['Kimi K3 has 896 experts; 16 are picked per token. Spread over 16 GPUs, that is 56 experts per GPU.','Every MoE layer sends tokens to the GPUs holding the chosen experts (all-to-all), so part of that traffic crosses InfiniBand.','It can work well with a strong fabric, but it depends on your network: test it with your own load before choosing.'],
+  v:'Maybe: depends on the fabric and the batch size. To be load-tested, not assumed.'}
+};
+function setMode(m){
+  var d=MODES[m];
+  document.querySelectorAll('[data-m]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.m===m));});
+  tl.forEach(function(l){l.style.stroke=d.col;l.style.strokeWidth=d.w;l.setAttribute('stroke-dasharray',d.dash);l.classList.toggle('hot',false);});
+  if(m!=='good'){tl.forEach(function(l){l.style.animation='flow 1s linear infinite';});}else{tl.forEach(function(l){l.style.animation='none';});}
+  txA.textContent=d.a;txB.textContent=d.b;
+  var h='<h2>'+d.h+'</h2><ul style="margin:6px 0;padding-left:18px">';d.p.forEach(function(s){h+='<li>'+s+'</li>';});
+  h+='</ul><p><b style="color:'+d.col+'">'+d.v+'</b></p><p class="note">Layer split and message counts are the standard pattern, approximate.</p>';
+  panel2.innerHTML=h;
+}
+document.querySelectorAll('[data-m]').forEach(function(b){b.addEventListener('click',function(){setMode(b.dataset.m);});});
+setMode('good');
+
+/* ---------- bandwidth ladder ---------- */
+var LAD=[
+ ['HBM3e memory (on GPU)',4800,'4,800 GB/s','var(--gpu-s)'],
+ ['NVLink 4 (GPU to GPU)',450,'450 each way','var(--nvs-s)'],
+ ['PCIe Gen5 x16',64,'about 64','var(--pci-s)'],
+ ['InfiniBand NDR 400G',50,'50 each way','var(--nic-s)'],
+ ['Ethernet 100G',12.5,'12.5 each way','var(--sto-s)']
+];
+var lad=document.getElementById('ladder');
+LAD.forEach(function(r){
+  var row=document.createElement('div');row.className='row';
+  row.innerHTML='<div>'+r[0]+'</div><div class="track"><div class="fill" style="width:'+(r[1]/4800*100)+'%;background:'+r[3]+'"></div></div><div class="val">'+r[2]+'</div>';
+  lad.appendChild(row);
+});
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('.tab').forEach(function(t){t.addEventListener('click',function(){
+  document.querySelectorAll('.tab').forEach(function(x){x.setAttribute('aria-selected',String(x===t));});
+  ['one','two','bw'].forEach(function(v){document.getElementById('v-'+v).hidden=(v!==t.dataset.view);});
+  try{history.replaceState(null,'','#'+t.dataset.view);}catch(e){}
+});});
+var h0=(location.hash||'').slice(1);
+if(h0==='two'||h0==='bw'){var tb0=document.querySelector('.tab[data-view="'+h0+'"]');if(tb0)tb0.click();}
+})();
+</script>
+<script>
+/* Course frame: report this page's height and follow the course theme. */
+(function(){
+  if(parent===window)return;
+  function send(){parent.postMessage({lab:1,height:Math.ceil(document.body.getBoundingClientRect().height)+18},"*");}
+  new ResizeObserver(send).observe(document.body);addEventListener("load",send);
+  addEventListener("message",function(e){if(e.source!==parent||!e.data||!("labTheme" in e.data))return;
+    if(e.data.labTheme)document.documentElement.dataset.theme=e.data.labTheme;else delete document.documentElement.dataset.theme;});
+})();
+</script>
+</body>
+</html>

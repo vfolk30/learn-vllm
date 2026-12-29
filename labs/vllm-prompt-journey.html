@@ -1,0 +1,243 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>vLLM Prompt Journey</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#f7f6f2; --fg:#1d2327; --muted:#5d676d; --line:#aab3b8; --card:#ffffff; --soft:#ecebe4;
+  --accent:#1f5fbf; --warn:#c2410c; --ok:#17794a; --acc-bg:#e3ecfa; --ok-bg:#dcf1e6; --warn-bg:#fbe6da;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#14181b; --fg:#e6e9eb; --muted:#9aa5ab; --line:#4a555b; --card:#1d2328; --soft:#242b30;
+    --accent:#6ea8ff; --warn:#ff9558; --ok:#5ed39a; --acc-bg:#1d3556; --ok-bg:#1c4430; --warn-bg:#4a2c1a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14181b; --fg:#e6e9eb; --muted:#9aa5ab; --line:#4a555b; --card:#1d2328; --soft:#242b30;
+  --accent:#6ea8ff; --warn:#ff9558; --ok:#5ed39a; --acc-bg:#1d3556; --ok-bg:#1c4430; --warn-bg:#4a2c1a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,sans-serif;
+  padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1000px;margin:0 auto}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;text-wrap:balance;margin:0}
+h1{font-size:30px;line-height:1.15}
+.lead{color:var(--muted);max-width:70ch;margin:8px 0 18px}
+.prompt{display:inline-block;background:var(--card);border:1.5px solid var(--accent);border-radius:10px;padding:8px 14px;font:600 17px "Space Grotesk",Inter,sans-serif;margin-bottom:16px}
+.stages{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.stg{border:1.5px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;background:var(--bg);color:var(--muted);cursor:pointer;font-family:inherit}
+.stg.on{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+button.b{font:inherit;font-weight:500;color:var(--fg);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.b:hover:not(:disabled){border-color:var(--accent)}
+button.b:disabled{opacity:.45;cursor:default}
+button.b.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.cnt{color:var(--muted);font-size:13px}
+.now{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:8px;padding:12px 16px;margin-bottom:14px}
+.now h2{font-size:19px;margin-bottom:4px}
+.now p{margin:0;max-width:78ch}
+.lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;margin-bottom:12px}
+.lane{background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0;opacity:.62}
+.lane.on{opacity:1;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.lane h3{margin:0;font:700 15px "Space Grotesk",Inter,sans-serif}
+.lane .sub{color:var(--muted);font-size:12px;margin-bottom:8px}
+.box{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;font-size:13.5px;min-height:34px;overflow-wrap:anywhere}
+.mono{font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.lab{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin:8px 0 3px;font-weight:600}
+.lab:first-of-type{margin-top:0}
+.toks{display:flex;flex-wrap:wrap;gap:4px}
+.t{font:12px ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:5px;padding:1px 6px;background:var(--card)}
+.t.new{background:var(--ok-bg);border-color:var(--ok)}
+.t.eos{background:var(--warn-bg);border-color:var(--warn)}
+.stream{font:16px/1.5 Inter,sans-serif;min-height:30px}
+.stream .last{background:var(--ok-bg);border-radius:3px}
+.kv{background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px}
+.kv.on{border-color:var(--accent)}
+.kv h3{margin:0;font:700 15px "Space Grotesk",Inter,sans-serif}
+.blocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:8px}
+.blk{border:1.5px dashed var(--line);border-radius:7px;padding:6px}
+.blk.al{border-style:solid;border-color:var(--accent)}
+.blk .nm{font-size:12px;color:var(--muted);margin-bottom:4px}
+.sq{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:2px}
+.sq i{display:block;aspect-ratio:1;border-radius:2px;background:rgba(127,127,127,.22)}
+.sq i.p{background:var(--ptok)}
+.sq i.g{background:var(--ok)}
+.sq i.f{outline:2px solid var(--warn);outline-offset:0}
+.leg{font-size:12.5px;color:var(--muted);margin-top:8px}
+.leg b{display:inline-block;width:11px;height:11px;border-radius:2px;vertical-align:-1px;margin-right:4px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.fact{background:var(--soft);border-radius:8px;padding:8px 10px}
+.fact b{display:block;font:700 20px "Space Grotesk",Inter,sans-serif}
+.fact span{color:var(--muted);font-size:12px}
+.note{color:var(--muted);font-size:13.5px;max-width:80ch;margin-top:14px}
+</style>
+<link rel="stylesheet" href="lab.css">
+
+<div class="wrap">
+<h1>The journey of one prompt through vLLM</h1>
+<p class="lead">Follow one question from the user's keyboard to the last streamed word. Three workers take turns: the frontend process (text), the engine core (who runs and where memory goes) and the GPU (the model). The highlighted lane is the one working.</p>
+<div class="prompt">What is the capital of India?</div>
+
+<div class="stages" id="stages" role="tablist" aria-label="Stages"></div>
+<div class="ctl">
+  <button class="b" id="back">Back</button>
+  <button class="b" id="next">Next</button>
+  <button class="b" id="play" aria-pressed="false">Play</button>
+  <button class="b" id="reset">Reset</button>
+  <span class="cnt" id="cnt"></span>
+</div>
+
+<div class="now"><h2 id="title"></h2><p id="text"></p></div>
+
+<div class="lanes">
+  <div class="lane" id="L-front">
+    <h3>Frontend process</h3><div class="sub">API server: key check, tokenise, detokenise, stream</div>
+    <div class="lab" id="f1l"></div><div class="box" id="f1"></div>
+    <div class="lab" id="f2l"></div><div class="box" id="f2"></div>
+  </div>
+  <div class="lane" id="L-core">
+    <h3>Engine core</h3><div class="sub">scheduler and KV cache manager, one loop</div>
+    <div class="lab">Queues</div><div class="box" id="c1"></div>
+    <div class="lab">Scheduler decision</div><div class="box" id="c2"></div>
+    <div class="lab">Block table</div><div class="box mono" id="c3"></div>
+  </div>
+  <div class="lane" id="L-gpu">
+    <h3>GPU worker</h3><div class="sub">runs the model, writes the KV cache, samples a token</div>
+    <div class="lab">Work</div><div class="box" id="g1"></div>
+    <div class="lab">Sampled token</div><div class="box" id="g2"></div>
+  </div>
+</div>
+
+<div class="kv" id="kvbox">
+  <h3>KV cache in GPU memory (blocks of 16 tokens)</h3>
+  <div class="blocks"><div class="blk" id="B1"><div class="nm">block 17</div><div class="sq" id="S1"></div></div><div class="blk" id="B2"><div class="nm">block 42</div><div class="sq" id="S2"></div></div></div>
+  <div class="leg"><b style="background:var(--ptok)"></b>prompt tokens &nbsp; <b style="background:var(--ok)"></b>generated tokens &nbsp; <b style="outline:2px solid var(--warn)"></b>written in this step &nbsp; grey = free slot</div>
+</div>
+
+<div class="facts">
+  <div class="fact"><b id="fCache">0</b><span>tokens in the KV cache</span></div>
+  <div class="fact"><b id="fOut">0</b><span>tokens streamed to the user</span></div>
+  <div class="fact"><b id="fBlk">0</b><span>blocks allocated</span></div>
+</div>
+
+<p class="note">An example, not a measurement: 16 prompt tokens, 9 generated tokens (the 8 shown plus the end-of-sequence token), 25 in total. The split of the prompt into pieces and the block numbers (17 and 42) are illustrations: the real token IDs come from the model's tokenizer, and the chat template depends on the model. At an example speed of 50 tokens per second, one decode step takes 20 ms. Many tokenisers keep the leading space inside the token, shown here as a small mark, and detokenising puts the spaces back.</p>
+</div>
+
+<script>
+(function(){
+  var NL="\\n";
+  var PROMPT=["<s>","<|im_start|>","user",NL,"What","is","the","capital","of","India","?","<|im_end|>",NL,"<|im_start|>","assistant",NL];
+  var PIECES=["The"," capital"," of"," India"," is"," New"," Delhi","."];
+  var TEXT="What is the capital of India?";
+  var TPL="<s><|im_start|>user\nWhat is the capital of India?<|im_end|>\n<|im_start|>assistant\n";
+  var ST=["Request","Tokenise","Queue","Prefill","Decode","Detokenise","Stream"];
+  function vis(p){return p.replace(/^ /,"␣");}
+  // steps 0..15
+  var S=[
+   {st:[0],t:"1. The user sends the request",x:"An application sends the question to the vLLM server as an HTTP request in the OpenAI-compatible format, with an API key. Nothing has touched the GPU yet.",lane:["front"],g:0,used:0,blocks:0},
+   {st:[1],t:"2. Key check and chat template",x:"The API server checks the key (a wrong key stops here with 401). Then it wraps the question in the model's chat template, the markers the model was trained on, so it knows who is speaking.",lane:["front"],g:0,used:0,blocks:0},
+   {st:[1],t:"3. Tokenise: text becomes tokens",x:"The model does not read letters. The tokeniser cuts the text into 16 pieces called tokens and maps each to a number. This example has 16 tokens.",lane:["front"],g:0,used:0,blocks:0},
+   {st:[2],t:"4. The request enters the waiting queue",x:"The frontend hands the token list to the engine core over an internal channel. The request waits until the scheduler has room for it.",lane:["core"],g:0,used:0,blocks:0},
+   {st:[2],t:"5. The scheduler admits it and a block is allocated",x:"The scheduler checks the KV cache manager: 16 prompt tokens fill exactly one block of 16 tokens, and a free block exists. The manager gives it block 17 and writes the request's block table. It allocates memory but does not create the cache itself.",lane:["core"],g:0,used:0,blocks:1},
+   {st:[3],t:"6. Prefill: the whole prompt in one pass",x:"The GPU runs all 16 prompt tokens through the model together. This is compute-bound, and it computes the keys and values for every prompt token and writes them into the block. At the end it samples the first answer token. The user is still waiting.",lane:["gpu"],g:0,used:16,blocks:1,flash:[0,16],samp:"The",gen:1,work:"Prefill: 16 tokens in, 1 token out, all layers, compute-bound."},
+   {st:[5,6],t:"7. Detokenise and stream the first token",x:"The first token goes back to the frontend, which turns it into text and streams it to the user. The time from step 1 until now is the time to first token (TTFT). It is queue wait plus prefill.",lane:["front"],g:1,used:16,blocks:1,ttft:true}
+  ];
+  for(var k=2;k<=8;k++){(function(k){
+    S.push({st:[4,5,6],t:"Decode step "+(k-1)+": the token \""+PIECES[k-1].trim()+"\"",
+      x:(k===2?"The scheduler runs the request for one decode step. The prompt filled block 17 exactly, so the new token needs a second block: the manager allocates block 42. ":"The scheduler runs the request for one decode step. ")+"The GPU reads all the weights (about 4 GB) to produce one token, which is why decode is memory-bound, and writes one new key and value. The frontend detokenises the token and streams it.",
+      lane:["core","gpu","front"],g:k,used:16+k-1,blocks:(16+k-1>16?2:1),flash:[16+k-2,16+k-1],samp:PIECES[k-1],gen:k,
+      work:"Decode: 1 token for this request, reads all weights, memory-bound.",newblock:k===2});
+  })(k);}
+  S.push({st:[4],t:"Decode step 8: the end-of-sequence token",x:"The model samples the special end-of-sequence token, which means the answer is complete. It stops here even though the request allowed up to 32 tokens: max_tokens is only a cap.",lane:["core","gpu"],g:8,used:24,blocks:2,flash:[23,24],samp:"<EOS>",gen:9,work:"Decode: samples the end-of-sequence token.",eos:true});
+  S.push({st:[6],t:"Finish: blocks freed, answer complete",x:"The scheduler marks the request finished. Both blocks go back to the free pool for the next request. The user has the full answer: 16 prompt tokens, 9 generated, 25 in total.",lane:["core","front"],g:8,used:0,blocks:0,done:true});
+
+  var i=0,timer=null;
+  function $(id){return document.getElementById(id);}
+  function chips(arr,cls,upto){var h="";arr.forEach(function(p,n){h+='<span class="t'+(cls&&cls(n)?" "+cls(n):"")+'">'+esc(vis(p))+'</span>';});return h;}
+  function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+  function streamHTML(g){
+    var s="";for(var n=0;n<g;n++){var p=PIECES[n];s+=(n===g-1?'<span class="last">'+esc(p)+'</span>':esc(p));}
+    return s||'<span style="color:var(--muted)">nothing yet</span>';
+  }
+  function fillSq(el,from,used,flash,id){
+    var h="";
+    for(var n=0;n<16;n++){
+      var idx=from+n,c="";
+      if(idx<used)c=(idx<16)?"p":"g";
+      if(flash&&idx>=flash[0]&&idx<flash[1])c+=" f";
+      h+='<i class="'+c+'"></i>';
+    }
+    el.innerHTML=h;
+  }
+  function show(){
+    var s=S[i];
+    $("title").textContent=s.t;$("text").textContent=s.x;
+    // stages
+    var sh="";ST.forEach(function(n,k){sh+='<button class="stg'+(s.st.indexOf(k)>=0?" on":"")+'" data-k="'+k+'">'+n+'</button>';});
+    $("stages").innerHTML=sh;
+    // lanes
+    ["front","core","gpu"].forEach(function(l){$("L-"+l).className="lane"+(s.lane.indexOf(l)>=0?" on":"");});
+    $("kvbox").className="kv"+(s.flash||s.newblock?" on":"");
+    // frontend
+    var f1l=$("f1l"),f1=$("f1"),f2l=$("f2l"),f2=$("f2");
+    if(i===0){f1l.textContent="Received";f1.innerHTML='<span class="mono">POST /v1/chat/completions<br>Authorization: Bearer ****</span><br>'+esc(TEXT);f2l.textContent="Next";f2.textContent="check the key, apply the template";}
+    else if(i===1){f1l.textContent="Question";f1.textContent=TEXT;f2l.textContent="After the chat template";f2.innerHTML='<span class="mono">'+esc(TPL).replace(/\n/g,"<br>")+'</span>';}
+    else if(i===2){f1l.textContent="Text";f1.textContent="the chat template has already been applied";f2l.textContent="16 tokens (illustrative pieces, real total)";f2.innerHTML='<div class="toks">'+chips(PROMPT)+'</div>';}
+    else if(i<=5){f1l.textContent="Tokens sent to the engine core";f1.innerHTML='<div class="toks">'+chips(PROMPT)+'</div>';f2l.textContent="Streamed to the user";f2.innerHTML=streamHTML(0);}
+    else if(s.eos){f1l.textContent="Token received";f1.innerHTML='<div class="toks"><span class="t eos">&lt;EOS&gt;</span></div> end of sequence: stop';f2l.textContent="Streamed to the user";f2.innerHTML=streamHTML(8);}
+    else if(s.done){f1l.textContent="Final answer";f1.textContent="The capital of India is New Delhi.";f2l.textContent="Usage reported";f2.innerHTML='<span class="mono">prompt_tokens: 16<br>completion_tokens: 9<br>total_tokens: 25</span>';}
+    else {var gi=s.g;f1l.textContent="Token in, text out (detokenise)";f1.innerHTML='<div class="toks"><span class="t new">'+esc(vis(PIECES[gi-1]))+'</span></div> becomes <b>'+esc(PIECES[gi-1].trim()||PIECES[gi-1])+'</b>'+(s.ttft?' <span style="color:var(--ok)">&larr; first word reaches the user (TTFT)</span>':'');f2l.textContent="Streamed to the user";f2.innerHTML='<div class="stream">'+streamHTML(gi)+'</div>';}
+    // core
+    var c1="",c2="",c3="";
+    if(i<=2){c1='<span style="color:var(--muted)">has not seen the request yet</span>';c2="none";c3="none";}
+    else if(i===3){c1="waiting: [ R1 ] &nbsp; running: [ ]";c2="no decision yet: R1 waits for the next step";c3="none";}
+    else if(i===4){c1="waiting: [ ] &nbsp; running: [ R1 ]";c2="admit R1: 16 prompt tokens fit in 1 free block";c3="R1 &rarr; [ 17 ]";}
+    else if(i===5){c1="waiting: [ ] &nbsp; running: [ R1 ]";c2="run R1: prefill of 16 tokens";c3="R1 &rarr; [ 17 ]";}
+    else if(s.done){c1="waiting: [ ] &nbsp; running: [ ]";c2="R1 finished: free its blocks";c3="R1 &rarr; (freed: 17, 42 back in the pool)";}
+    else if(s.eos){c1="waiting: [ ] &nbsp; running: [ R1 ]";c2="R1 sampled end-of-sequence: finish it";c3="R1 &rarr; [ 17, 42 ]";}
+    else {c1="waiting: [ ] &nbsp; running: [ R1 ]";c2=(s.newblock?"R1 needs slot 17: allocate block 42, then run one decode step":"run R1: one decode step");c3="R1 &rarr; ["+(s.blocks>1?" 17, 42 ":" 17 ")+"]";}
+    $("c1").innerHTML=c1;$("c2").textContent=c2.replace(/&rarr;/g,"->");$("c2").innerHTML=c2;$("c3").innerHTML=c3;
+    // gpu
+    $("g1").textContent=s.work||"idle: nothing to compute yet";
+    $("g2").innerHTML=s.samp?'<span class="t new">'+esc(vis(s.samp))+'</span>':'<span style="color:var(--muted)">none</span>';
+    if(s.eos)$("g2").innerHTML='<span class="t eos">&lt;EOS&gt;</span>';
+    // kv
+    var al=s.blocks;
+    $("B1").className="blk"+(al>=1?" al":"");$("B2").className="blk"+(al>=2?" al":"");
+    fillSq($("S1"),0,s.used,s.flash,1);fillSq($("S2"),16,s.used,s.flash,2);
+    $("fCache").textContent=s.used;$("fOut").textContent=Math.min(s.g,8);$("fBlk").textContent=s.blocks;
+    $("cnt").textContent="Step "+(i+1)+" of "+S.length;
+    $("back").disabled=(i===0);$("next").disabled=(i===S.length-1);
+  }
+  function play(on){
+    var b=$("play");
+    if(on&&!timer){if(i===S.length-1)i=0;timer=setInterval(function(){if(i<S.length-1){i++;show();}else play(false);},1500);}
+    if(!on&&timer){clearInterval(timer);timer=null;}
+    b.className="b"+(on?" on":"");b.setAttribute("aria-pressed",on?"true":"false");if(on)show();
+  }
+  $("next").onclick=function(){play(false);if(i<S.length-1){i++;show();}};
+  $("back").onclick=function(){play(false);if(i>0){i--;show();}};
+  $("play").onclick=function(){play(!timer);};
+  $("reset").onclick=function(){play(false);i=0;show();};
+  $("stages").addEventListener("click",function(e){
+    var b=e.target.closest(".stg");if(!b)return;var k=+b.getAttribute("data-k");
+    for(var n=0;n<S.length;n++){if(S[n].st.indexOf(k)>=0){play(false);i=n;show();break;}}
+  });
+  show();
+})();
+</script>
+
+<script>
+/* Course frame: report this page's height and follow the course theme. */
+(function(){
+  if(parent===window)return;
+  function send(){parent.postMessage({lab:1,height:Math.ceil(document.body.getBoundingClientRect().height)+4},"*");}
+  new ResizeObserver(send).observe(document.body);addEventListener("load",send);
+  addEventListener("message",function(e){if(e.source!==parent||!e.data||!("labTheme" in e.data))return;
+    if(e.data.labTheme)document.documentElement.dataset.theme=e.data.labTheme;else delete document.documentElement.dataset.theme;});
+})();
+</script>
+</body></html>

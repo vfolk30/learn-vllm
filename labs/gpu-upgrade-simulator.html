@@ -1,0 +1,612 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>GPU Upgrade Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: operations console. Concept + pre-flight on top, controls, 16-node fleet with live metrics, then event log and the lesson for the chosen scenario. */
+:root {
+  --bg: #eef2f5; --panel: #ffffff; --ink: #14202b; --muted: #566676; --line: #d5dde4;
+  --accent: #0b6e8a; --accent-ink: #ffffff;
+  --ok: #1d7448; --ok-bg: #e2f2e9;
+  --warn: #8f5b00; --warn-bg: #fcefd2;
+  --crit: #b3261e; --crit-bg: #fae3e1;
+  --info: #1b57a8; --info-bg: #e1ecfa;
+  --idle: #6b7a88; --idle-bg: #edf1f4;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e151b; --panel: #151f28; --ink: #e5ecf2; --muted: #92a3b2; --line: #2a3946;
+    --accent: #4fb3d1; --accent-ink: #06222c;
+    --ok: #62d09a; --ok-bg: #153325;
+    --warn: #f0b64a; --warn-bg: #3a2d12;
+    --crit: #ff8d84; --crit-bg: #3d1b19;
+    --info: #80b6f6; --info-bg: #15294a;
+    --idle: #93a3b1; --idle-bg: #1b2833;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e151b; --panel: #151f28; --ink: #e5ecf2; --muted: #92a3b2; --line: #2a3946;
+  --accent: #4fb3d1; --accent-ink: #06222c;
+  --ok: #62d09a; --ok-bg: #153325;
+  --warn: #f0b64a; --warn-bg: #3a2d12;
+  --crit: #ff8d84; --crit-bg: #3d1b19;
+  --info: #80b6f6; --info-bg: #15294a;
+  --idle: #93a3b1; --idle-bg: #1b2833;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.5 var(--sans); margin: 0; }
+.wrap {
+  max-width: 1180px; margin: 0 auto; padding-block: 22px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 16px;
+}
+h1 { font-size: 24px; line-height: 1.2; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 15px; margin: 0 0 10px; letter-spacing: 0.01em; }
+h3 { font-size: 13px; margin: 0 0 6px; }
+p { margin: 0 0 8px; }
+.sub { color: var(--muted); max-width: 70ch; margin-top: 6px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.mono { font-family: var(--mono); }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr); } }
+.rule { border-left: 3px solid var(--accent); padding: 6px 12px; background: var(--info-bg); border-radius: 0 6px 6px 0; margin: 8px 0; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th { text-align: left; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.tag.ok { background: var(--ok-bg); color: var(--ok); }
+.tag.crit { background: var(--crit-bg); color: var(--crit); }
+.tag.warn { background: var(--warn-bg); color: var(--warn); }
+.tag.info { background: var(--info-bg); color: var(--info); }
+.tag.idle { background: var(--idle-bg); color: var(--idle); }
+
+.ctl { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.ctl label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); min-width: 0; }
+.ctl label b { color: var(--ink); font-weight: 600; }
+select, input[type=range] { width: 100%; font: inherit; color: var(--ink); }
+select { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.chk { flex-direction: row !important; align-items: center; gap: 8px !important; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.btn { font: inherit; font-weight: 500; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.danger { color: var(--crit); }
+.btn.glow { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.banner { border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; font-weight: 500; }
+.banner.info { background: var(--info-bg); color: var(--info); }
+.banner.ok { background: var(--ok-bg); color: var(--ok); }
+.banner.warn { background: var(--warn-bg); color: var(--warn); }
+.banner.crit { background: var(--crit-bg); color: var(--crit); }
+
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.metric { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; min-width: 0; }
+.metric .k { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.metric .v { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.metric .d { font-size: 12px; color: var(--muted); }
+.bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--idle-bg); margin-top: 6px; }
+.bar i { display: block; height: 100%; }
+.bar .b-done { background: var(--ok); } .bar .b-prog { background: var(--info); } .bar .b-fail { background: var(--crit); }
+
+.fleet { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 760px) { .fleet { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.node { text-align: left; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--idle); border-radius: 6px; padding: 8px 10px; cursor: pointer; min-width: 0; }
+.node:hover { border-color: var(--accent); }
+.node.sel { box-shadow: 0 0 0 2px var(--accent); }
+.node .top { display: flex; justify-content: space-between; gap: 6px; font-family: var(--mono); font-size: 12px; }
+.node .st { margin: 4px 0; }
+.node .wl { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.node[data-s="done"] { border-left-color: var(--ok); }
+.node[data-s="failed"] { border-left-color: var(--crit); background: var(--crit-bg); }
+.node[data-s="cordoned"], .node[data-s="draining"] { border-left-color: var(--warn); }
+.node[data-s="upgrading"], .node[data-s="validating"] { border-left-color: var(--info); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); margin-top: 12px; }
+.detail { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 760px) { .detail { grid-template-columns: minmax(0, 1fr); } }
+.chk-row { display: flex; gap: 8px; align-items: baseline; font-size: 13px; }
+.log { max-height: 340px; overflow: auto; font-family: var(--mono); font-size: 12px; border: 1px solid var(--line); border-radius: 6px; }
+.log div { padding: 4px 10px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; }
+.log .ok { color: var(--ok); } .log .warn { color: var(--warn); } .log .crit { color: var(--crit); } .log .info { color: var(--ink); }
+.lesson li { margin-bottom: 4px; }
+.quote { border-left: 3px solid var(--accent); padding: 4px 12px; font-style: italic; margin-top: 10px; }
+@media (prefers-reduced-motion: no-preference) { .bar i { transition: width 0.3s; } }
+</style>
+<link rel="stylesheet" href="lab.css">
+
+<main class="wrap">
+  <header>
+    <h1>GPU Upgrade Simulator</h1>
+    <p class="sub">Practice a rolling driver and CUDA upgrade on a 16-node GPU cluster: pre-flight checks, canary, waves, drain, validation, rollback. Everything here is simulated, so you can break it and learn.</p>
+  </header>
+
+  <section class="panel" id="concept">
+    <h2>What "upgrading CUDA" really means</h2>
+    <div class="two">
+      <div>
+        <p><b>Two separate things</b> are both called CUDA:</p>
+        <p><b>1. The driver on each node.</b> It is installed on the host (by the GPU Operator or the OS image) and sets the highest CUDA version the node can run.</p>
+        <p><b>2. The CUDA toolkit inside each container image.</b> Teams build it into their images. It sets the CUDA version the application needs.</p>
+        <div class="rule">An image runs when <b>its CUDA version is no higher than the driver's maximum</b>. So upgrading a cluster means upgrading the node driver first, node by node, and checking every image against it.</div>
+        <p class="small muted">Simplified model. Real compatibility also has minor-version compatibility and forward-compatibility packages, which this simulator does not include. Driver-to-CUDA values in the table are approximate; confirm in NVIDIA's release notes.</p>
+      </div>
+      <div class="scroll">
+        <table aria-label="Approximate driver to maximum CUDA version">
+          <thead><tr><th>Driver branch</th><th>Maximum CUDA</th></tr></thead>
+          <tbody id="drvtable"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="preflight">
+    <h2>Step 1: Pre-flight. Will every image run on the target driver?</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Image</th><th>Used by</th><th class="num">Built with CUDA</th><th>On current driver</th><th>On target driver</th></tr></thead>
+      <tbody id="pftable"></tbody>
+    </table></div>
+    <p id="pfsum" class="small" style="margin-top:10px"></p>
+  </section>
+
+  <section class="panel" id="controls">
+    <h2>Step 2: Choose a scenario and a rollout plan</h2>
+    <div class="ctl">
+      <label>Scenario <select id="scenario"></select></label>
+      <label>Current driver <select id="cur"></select></label>
+      <label>Target driver <select id="target"></select></label>
+      <label>Training jobs when draining
+        <select id="policy">
+          <option value="ckpt">Checkpoint-evict if able, else wait</option>
+          <option value="wait">Always wait for jobs to finish</option>
+          <option value="force">Force-evict everything</option>
+        </select>
+      </label>
+      <label><span>Nodes upgraded at once: <b id="v-par">2</b></span><input type="range" id="par" min="1" max="4" value="2"></label>
+      <label><span>Soak between waves: <b id="v-soak">4</b> ticks</span><input type="range" id="soak" min="0" max="8" value="4"></label>
+      <label><span>Inference PDB, minimum available: <b id="v-pdb">4</b> of 6</span><input type="range" id="pdb" min="1" max="6" value="4"></label>
+      <label>Speed <select id="speed"><option value="900">Slow</option><option value="450" selected>Normal</option><option value="150">Fast</option></select></label>
+      <label class="chk"><input type="checkbox" id="auto"> <span>Approve wave gates automatically</span></label>
+    </div>
+    <div class="btns">
+      <button class="btn primary" id="b-run">Start rollout</button>
+      <button class="btn" id="b-step">Step one tick</button>
+      <button class="btn" id="b-gate">Approve next wave</button>
+      <button class="btn" id="b-fix">Apply fix</button>
+      <button class="btn" id="b-defer">Defer blocked node</button>
+      <button class="btn" id="b-resume">Resume rollout</button>
+      <button class="btn danger" id="b-rbf">Roll back failed nodes</button>
+      <button class="btn danger" id="b-rba">Roll back whole fleet</button>
+      <button class="btn" id="b-reset">Reset</button>
+    </div>
+    <p class="small muted" style="margin-top:10px">One tick is 3 simulated minutes. Wave plan: canary (2 nodes), wave 2 (4 nodes), wave 3 (10 nodes). Drain timeout is 10 ticks.</p>
+  </section>
+
+  <section class="panel" id="fleetpanel">
+    <h2>Step 3: Run it and watch the fleet</h2>
+    <div id="banner" class="banner info"></div>
+    <div class="metrics" id="metrics"></div>
+    <div class="fleet" id="fleet"></div>
+    <div class="legend">
+      <span><b>C</b> canary</span><span><b>W2</b> wave 2</span><span><b>W3</b> wave 3</span>
+      <span>Kernel group <b>A</b> = nodes 1 to 8, <b>B</b> = nodes 9 to 16</span>
+      <span>Select a node to see its validation results</span>
+    </div>
+    <div class="detail" id="detail"></div>
+  </section>
+
+  <div class="two">
+    <section class="panel">
+      <h2>Event log</h2>
+      <div class="log" id="log" role="log" aria-live="polite"></div>
+    </section>
+    <section class="panel lesson" id="lesson"></section>
+  </div>
+</main>
+
+<script>
+const DRIVER_CUDA = { 535: 12.2, 550: 12.4, 560: 12.6, 570: 12.8, 575: 12.9, 580: 13.0 };
+const TICK_MIN = 3, DRAIN_TIMEOUT = 10, SLO_MIN = 4, CKPT_LOSS = 3;
+const WAVES = [
+  { name: 'Canary', tag: 'C', nodes: [0, 1] },
+  { name: 'Wave 2', tag: 'W2', nodes: [2, 3, 4, 5] },
+  { name: 'Wave 3', tag: 'W3', nodes: [6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
+];
+const SCEN = [
+  { name: '1. Clean rollout', cur: 570, target: 580, pdb: 4, policy: 'ckpt', fault: null,
+    title: 'A clean rollout',
+    try: ['Start the rollout and watch the canary, the soak and the gate before wave 2.', 'Open the node detail to see what is validated before a node takes work again.', 'Change the training policy to "Always wait" and see what happens to nodes running jobs that are slow to finish.'],
+    say: 'Roll out in waves with a wait between them, validate every node before it takes work again, and drain each node according to whether its jobs can save a checkpoint.' },
+  { name: '2. Canary fails (kernel mismatch)', cur: 570, target: 580, pdb: 4, policy: 'ckpt', fault: 'canary',
+    title: 'The canary fails',
+    try: ['Start and let the canary run. One node will fail validation and the automation halts.', 'Notice that no other wave was touched, so users saw no impact. This is why you canary.', 'Roll back the failed node, apply the fix, then resume.'],
+    say: 'When the canary fails, stop the automation, keep the node out of service, collect evidence and roll back to the pinned driver. Add a test for this fault before you resume.' },
+  { name: '3. Canary passes, part of the fleet breaks', cur: 570, target: 580, pdb: 4, policy: 'ckpt', fault: 'fleet',
+    title: 'The canary passes, but half the fleet breaks',
+    try: ['Start and approve the gates. Canary and wave 2 pass, then nodes in kernel group B fail in wave 3.', 'Ask why the canary missed it: both canary nodes were in kernel group A.', 'Roll back, apply the fix, resume. Then decide how you would change the canary so it covers every hardware and kernel group.'],
+    say: 'A canary proves only the nodes it covers. Include every combination of hardware and kernel, and stop at the first failure.' },
+  { name: '4. PDB blocks the drain', cur: 570, target: 580, pdb: 6, policy: 'ckpt', fault: null,
+    title: 'The PodDisruptionBudget blocks the drain',
+    try: ['Start the rollout. The PDB requires 6 of 6 inference replicas, so any node serving inference cannot be drained.', 'Wait for the drain timeout to halt the rollout, then apply the fix.', 'Think about why N+1 replicas, spread across nodes, make maintenance possible.'],
+    say: 'A PDB that equals the replica count blocks every drain. Run at least one more replica than the minimum, spread them across nodes, and set a drain timeout with a named person to call.' },
+  { name: '5. Image newer than the target driver', cur: 570, target: 560, pdb: 4, policy: 'ckpt', fault: null, vllmCuda: 12.8,
+    title: 'An image needs a newer CUDA than the driver offers',
+    try: ['Read the pre-flight table first. It shows the vLLM image fails on the target driver before any node is touched.', 'Start anyway to see the CUDA test fail on nodes that serve that image.', 'Apply the fix, which rebuilds the image on an older CUDA, then resume. Or change the target driver to 580 and compare.'],
+    say: 'Check every image against the target driver before you touch a node, and build images on a CUDA version that the oldest driver in the fleet supports.' },
+  { name: '6. Three-week job with no checkpoint', cur: 570, target: 580, pdb: 4, policy: 'ckpt', fault: null, longJob: true,
+    title: 'A very long job that cannot be interrupted',
+    try: ['Start the rollout. The job on node 4 has no checkpoint and will not finish within the drain timeout.', 'Try the options: force-evict (watch the lost work counter), or defer the blocked node.', 'Notice that a deferred node stays on the old driver. In real life it needs a documented exception with an expiry date.'],
+    say: 'This is a decision about risk, not only a technical one. The options are to patch other nodes first, to force a checkpoint or to accept the loss. Give every exception an end date.' }
+];
+
+const $ = id => document.getElementById(id);
+let S, W, N, timer = null;
+
+function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+const fmtC = v => v.toFixed(1);
+const clock = () => { const m = S.t * TICK_MIN; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+function log(lvl, msg) { S.log.unshift({ t: clock(), lvl, msg }); if (S.log.length > 300) S.log.pop(); }
+const scen = () => SCEN[+$('scenario').value];
+
+/* ---------- state ---------- */
+function init() {
+  stop();
+  const sc = scen();
+  const cur = +$('cur').value, target = +$('target').value;
+  const vllm = sc.vllmCuda || 12.4;
+  W = [];
+  const infNodes = [2, 4, 6, 9, 11, 13];
+  infNodes.forEach((n, k) => W.push({ type: 'inf', name: k < 5 ? 'vllm-chat #' + (k + 1) : 'embeddings-svc #1', image: k < 5 ? 'vllm-chat' : 'embeddings-svc', cuda: k < 5 ? vllm : 12.1, node: n, status: 'running' }));
+  W.push({ type: 'job', kind: 'training', name: 'train-a', image: 'pytorch-train', cuda: 12.4, ckpt: true, remaining: 6, total: 40, node: 1, status: 'running' });
+  W.push({ type: 'job', kind: 'training', name: 'train-b', image: 'legacy-trainer', cuda: 11.8, ckpt: false, remaining: sc.longJob ? 90 : 9, total: sc.longJob ? 100 : 30, node: 3, status: 'running' });
+  W.push({ type: 'job', kind: 'training', name: 'train-c', image: 'pytorch-train', cuda: 12.4, ckpt: true, remaining: 14, total: 50, node: 7, status: 'running' });
+  W.push({ type: 'job', kind: 'training', name: 'train-d', image: 'pytorch-train', cuda: 12.4, ckpt: true, remaining: 25, total: 60, node: 10, status: 'running' });
+  W.push({ type: 'job', kind: 'notebook', name: 'notebook-ml', image: 'jupyter-gpu', cuda: 11.8, ckpt: true, remaining: Infinity, total: Infinity, node: 12, status: 'running' });
+  W.push({ type: 'job', kind: 'training', name: 'train-e', image: 'legacy-trainer', cuda: 11.8, ckpt: false, remaining: 8, total: 30, node: 14, status: 'running' });
+  N = Array.from({ length: 16 }, (_, i) => ({ i, name: 'gpu-node-' + String(i + 1).padStart(2, '0'), group: i < 8 ? 'A' : 'B', state: 'ready', driver: cur, goal: 'new', phase: 0, drainTicks: 0, note: '', checks: null, deferred: false }));
+  S = { t: 0, mode: 'idle', halt: null, wave: 0, waveStatus: 'upgrading', soak: 0, cur, target, fault: sc.fault, lost: 0, breach: 0, lastRun: 6, log: [], sel: 0, rollbackAll: false,
+    parallel: +$('par').value, soakTicks: +$('soak').value, pdb: +$('pdb').value, policy: $('policy').value, autoGate: $('auto').checked };
+  log('info', 'Fleet ready: 16 nodes on driver ' + cur + ' (CUDA ' + fmtC(DRIVER_CUDA[cur]) + '). Target driver ' + target + ' (CUDA ' + fmtC(DRIVER_CUDA[target]) + ').');
+  render();
+}
+const occ = i => W.find(w => w.node === i && (w.status === 'running' || w.status === 'starting'));
+const bound = i => W.find(w => w.node === i && w.status === 'evicted');
+const nodeBusy = i => !!(occ(i) || bound(i));
+
+function trySchedule(w) {
+  const n = N.find(n => (n.state === 'ready' || n.state === 'done') && !n.deferredBlock && !nodeBusy(n.i));
+  if (!n) return false;
+  w.node = n.i; w.status = 'starting'; w.startAt = S.t + 2;
+  log('info', w.name + ' rescheduled to ' + n.name + ' (model loading and warm-up)');
+  return true;
+}
+
+function halt(code, msg) {
+  if (S.mode !== 'running') return;
+  S.mode = 'halted'; S.halt = { code, msg };
+  log('crit', 'AUTOMATION HALTED: ' + msg);
+}
+
+/* ---------- node state machine ---------- */
+const ACTIVE = ['cordoned', 'draining', 'upgrading', 'validating'];
+function drain(n) {
+  const o = occ(n.i);
+  if (!o) { n.state = 'upgrading'; n.phase = 0; n.note = ''; log('info', n.name + ': drained, installing driver ' + (n.goal === 'new' ? S.target : S.cur)); return; }
+  if (o.type === 'inf') {
+    const running = W.filter(w => w.type === 'inf' && w.status === 'running').length;
+    if (o.status === 'running' && running - 1 < S.pdb) {
+      n.drainTicks++;
+      n.note = 'Eviction refused: PodDisruptionBudget needs ' + S.pdb + ' replicas, only ' + (running - 1) + ' would remain.';
+      if (n.drainTicks === 1) log('warn', n.name + ': drain blocked by PodDisruptionBudget (' + o.name + ')');
+      if (n.drainTicks >= DRAIN_TIMEOUT) halt('drain-pdb', n.name + ' drain timed out: PDB requires ' + S.pdb + ' of 6 replicas.');
+      return;
+    }
+    o.status = 'pending'; o.node = null;
+    log('info', n.name + ': evicted ' + o.name + ' within the PDB');
+    trySchedule(o);
+    n.state = 'upgrading'; n.phase = 0; n.note = ''; n.drainTicks = 0;
+    return;
+  }
+  const evictable = S.policy === 'force' || (S.policy === 'ckpt' && o.ckpt);
+  if (evictable) {
+    const lost = !o.ckpt ? (o.total - o.remaining) * TICK_MIN : (o.kind === 'notebook' ? 0 : CKPT_LOSS);
+    S.lost += lost;
+    o.status = 'evicted';
+    if (!o.ckpt) o.remaining = o.total;
+    log(lost > 60 ? 'warn' : 'info', n.name + ': evicted ' + o.name + (o.ckpt ? ' (checkpointed, ' + lost + ' min of work lost)' : ' (NO checkpoint, restarts from zero, ' + lost + ' min lost)'));
+    n.state = 'upgrading'; n.phase = 0; n.note = ''; n.drainTicks = 0;
+    return;
+  }
+  n.drainTicks++;
+  n.note = 'Waiting for ' + o.name + (o.ckpt ? '' : ' (no checkpoint)') + ' to finish: ' + (isFinite(o.remaining) ? o.remaining + ' ticks left.' : 'it never ends on its own.');
+  if (n.drainTicks === 1) log('warn', n.name + ': waiting for ' + o.name + ' to finish');
+  if (n.drainTicks >= DRAIN_TIMEOUT) halt('drain-job', n.name + ' drain timed out: ' + o.name + ' cannot be interrupted safely and will not finish in time.');
+}
+
+function finishValidation(n) {
+  // The CUDA test uses the image that normally runs on this node, read at its current build.
+  const nat = n.native && W.find(w => w.image === n.native.image);
+  const w = nat || occ(n.i) || bound(n.i);
+  const img = w ? { image: w.image, cuda: w.cuda } : { image: 'cuda-vectoradd', cuda: 12.0 };
+  const driver = n.goal === 'new' ? S.target : S.cur;
+  const max = DRIVER_CUDA[driver];
+  let fail = null, checks;
+  if (n.goal === 'new' && S.fault === 'canary' && n.i === 1) fail = { text: 'Driver module failed to load: it was built for a different kernel than this node runs.', c: [false, false, false, null, null] };
+  else if (n.goal === 'new' && S.fault === 'fleet' && n.group === 'B') fail = { text: 'nvidia-smi: Driver/library version mismatch. The module was built for kernel group A, this node runs kernel group B.', c: [false, false, false, null, null] };
+  else if (img.cuda > max + 1e-9) fail = { text: 'CUDA test failed: ' + img.image + ' is built with CUDA ' + fmtC(img.cuda) + ' but driver ' + driver + ' supports up to ' + fmtC(max) + '.', c: [true, true, true, true, false] };
+  checks = fail ? fail.c : [true, true, true, true, true];
+  n.checks = { driver, image: img.image, list: checks };
+  if (fail) {
+    n.state = 'failed'; n.driver = driver; n.note = fail.text;
+    log('crit', n.name + ': VALIDATION FAILED. ' + fail.text);
+    if (n.goal === 'new') halt('validation', n.name + ' failed validation after the upgrade.');
+    return;
+  }
+  n.driver = driver; n.note = '';
+  n.state = n.goal === 'new' ? 'done' : 'ready';
+  const ev = bound(n.i); if (ev) { ev.status = 'running'; log('info', ev.name + ' resumed on ' + n.name + (ev.ckpt ? ' from its checkpoint' : ' from step 0')); }
+  log('ok', n.name + ': validation passed on driver ' + driver + (n.goal === 'new' ? ', back in service' : ' (rolled back)'));
+  if (n.goal === 'old') n.goal = 'new';
+}
+
+function stepNode(n) {
+  if (n.state === 'cordoned') { n.phase++; if (n.phase >= 1) { n.state = 'draining'; n.phase = 0; n.drainTicks = 0; log('info', n.name + ': cordoned, draining'); } }
+  else if (n.state === 'draining') drain(n);
+  else if (n.state === 'upgrading') { n.phase++; if (n.phase >= 3) { n.state = 'validating'; n.phase = 0; log('info', n.name + ': driver installed, validating'); } }
+  else if (n.state === 'validating') { n.phase++; if (n.phase >= 2) finishValidation(n); }
+}
+
+function startUpgrade(n) { const nat = occ(n.i) || bound(n.i); n.native = nat ? { image: nat.image, name: nat.name } : null; n.state = 'cordoned'; n.phase = 0; n.goal = 'new'; n.note = ''; n.checks = null; log('info', n.name + ': upgrade started, node cordoned'); }
+function startRollback(n) { n.state = 'cordoned'; n.phase = 0; n.goal = 'old'; n.note = ''; log('warn', n.name + ': rollback started to driver ' + S.cur); }
+
+/* ---------- orchestrator ---------- */
+function orchestrate() {
+  if (S.mode === 'rollingback') {
+    if (S.rollbackAll) N.forEach(n => { if (n.state === 'done' || n.state === 'failed') startRollback(n); });
+    const busy = N.some(n => ACTIVE.includes(n.state));
+    const stillNew = S.rollbackAll ? N.some(n => n.state === 'done' || n.state === 'failed') : N.some(n => n.state === 'failed');
+    if (!busy && !stillNew) {
+      S.mode = 'halted'; S.halt = { code: 'rolled-back', msg: 'Rollback complete: every affected node is back on the previous driver. Apply the fix, then resume.' };
+      S.rollbackAll = false; S.wave = 0; S.waveStatus = 'upgrading'; stop();
+      log('ok', 'Rollback complete. Nodes are back on driver ' + S.cur + '.');
+    }
+    return;
+  }
+  if (S.mode !== 'running') return;
+  const wave = WAVES[S.wave];
+  if (S.waveStatus === 'upgrading') {
+    const active = N.filter(n => n.goal === 'new' && ACTIVE.includes(n.state)).length;
+    let slots = S.parallel - active;
+    for (const i of wave.nodes) { if (slots <= 0) break; const n = N[i]; if (n.state === 'ready' && !n.deferred) { startUpgrade(n); slots--; } }
+    if (wave.nodes.every(i => N[i].state === 'done' || N[i].deferred)) {
+      if (S.wave === WAVES.length - 1) {
+        S.mode = 'complete'; stop();
+        const d = N.filter(n => n.deferred).length;
+        log(d ? 'warn' : 'ok', 'Rollout complete' + (d ? ' with ' + d + ' deferred node(s) that still need a patch exception.' : ': all 16 nodes are on driver ' + S.target + '.'));
+        return;
+      }
+      S.waveStatus = 'soak'; S.soak = 0;
+      log('info', wave.name + ' complete. Soak period started (' + S.soakTicks + ' ticks) with real workloads running.');
+      if (S.soakTicks === 0) reachGate();
+    }
+  } else if (S.waveStatus === 'soak') {
+    S.soak++;
+    if (S.soak >= S.soakTicks) reachGate();
+  }
+}
+function reachGate() {
+  S.waveStatus = 'gate';
+  log('info', 'Soak complete. Gate: check error rate, latency and queue depth, then approve ' + WAVES[S.wave + 1].name + '.');
+  if (S.autoGate) approve(); else stop();
+}
+function approve() { if (S.waveStatus !== 'gate') return; S.wave++; S.waveStatus = 'upgrading'; log('ok', 'Gate approved. ' + WAVES[S.wave].name + ' starting.'); }
+
+/* ---------- tick ---------- */
+function tick() {
+  S.t++;
+  for (const w of W) {
+    if (w.type === 'inf') {
+      if (w.status === 'starting' && S.t >= w.startAt) { w.status = 'running'; log('ok', w.name + ' is serving again'); }
+      else if (w.status === 'pending') trySchedule(w);
+    } else if (w.status === 'running' && isFinite(w.remaining)) {
+      w.remaining--;
+      if (w.remaining <= 0) { w.status = 'done'; log('info', w.name + ' finished on its own'); w.node = null; }
+    }
+  }
+  N.forEach(stepNode);
+  orchestrate();
+  const serving = W.filter(w => w.type === 'inf' && w.status === 'running').length;
+  if (serving < SLO_MIN) { S.breach++; if (S.breach === 1 || S.t % 5 === 0) log('crit', 'SLO BREACH: only ' + serving + ' inference replicas serving (need ' + SLO_MIN + ').'); }
+  const inflight = N.filter(n => ACTIVE.includes(n.state));
+  const stuck = inflight.every(n => n.state === 'draining' && n.drainTicks >= DRAIN_TIMEOUT);
+  if (S.mode === 'complete' || (S.mode === 'halted' && stuck)) stop();
+  render();
+}
+
+/* ---------- controls ---------- */
+function stop() { if (timer) { clearInterval(timer); timer = null; } if (S) S.running = false; }
+function go() { if (!(S.mode === 'running' || S.mode === 'rollingback')) return; if (timer) return; timer = setInterval(tick, +$('speed').value); S.running = true; }
+function startOrPause() {
+  if (S.mode === 'idle') { S.mode = 'running'; log('info', 'Rollout started: ' + WAVES[0].name + '.'); go(); render(); return; }
+  if (timer) { stop(); render(); return; }
+  go(); render();
+}
+function applyFix() {
+  const h = S.halt; if (!h) return;
+  if (h.code === 'drain-pdb') { S.pdb = 4; $('pdb').value = 4; $('v-pdb').textContent = 4; log('ok', 'Fix applied: PDB set to 4 of 6 (N+2), so one or two nodes can drain safely.'); }
+  else if (h.code === 'validation' || h.code === 'rolled-back') {
+    if (S.fault === 'canary') { S.fault = null; log('ok', 'Fix applied: driver build now matches the node kernel.'); }
+    else if (S.fault === 'fleet') { S.fault = null; log('ok', 'Fix applied: added a driver build for kernel group B. Add group B nodes to the canary next time.'); }
+    else if (scen().vllmCuda) { W.forEach(w => { if (w.image === 'vllm-chat') w.cuda = 12.4; }); log('ok', 'Fix applied: vllm-chat rebuilt against CUDA 12.4.'); }
+    else log('info', 'Nothing to fix here: the failure had no remaining cause.');
+  }
+  render();
+}
+function defer() {
+  const stuck = N.filter(n => n.state === 'draining' && n.drainTicks >= DRAIN_TIMEOUT);
+  stuck.forEach(n => { n.state = 'ready'; n.deferred = true; n.drainTicks = 0; n.note = 'Deferred: stays on driver ' + S.cur + '. Needs a patch exception with an expiry date.'; log('warn', n.name + ' deferred. It stays on the old driver and needs a documented exception.'); });
+  render();
+}
+function resume() {
+  if (!S.halt || N.some(n => n.state === 'failed')) return;
+  S.mode = 'running'; S.halt = null; log('info', 'Rollout resumed.'); go(); render();
+}
+function rollbackFailed() {
+  N.filter(n => n.state === 'failed').forEach(startRollback);
+  S.mode = 'rollingback'; S.rollbackAll = false; S.halt = null; go(); render();
+}
+function rollbackAll() {
+  S.mode = 'rollingback'; S.rollbackAll = true; S.halt = null; log('warn', 'Whole-fleet rollback requested. Halting new upgrades.'); go(); render();
+}
+
+/* ---------- render ---------- */
+const STATE_TXT = { ready: 'In service', cordoned: 'Cordoned', draining: 'Draining', upgrading: 'Installing driver', validating: 'Validating', done: 'Upgraded', failed: 'Failed, cordoned' };
+const STATE_CLS = { ready: 'idle', cordoned: 'warn', draining: 'warn', upgrading: 'info', validating: 'info', done: 'ok', failed: 'crit' };
+function wlLabel(n) {
+  const o = occ(n.i), e = bound(n.i);
+  if (o) { if (o.type === 'inf') return (o.status === 'starting' ? 'Starting: ' : 'Serving: ') + o.name; return (o.kind === 'notebook' ? 'Notebook: ' : 'Job: ') + o.name + (o.ckpt ? ' (checkpoints)' : ' (no checkpoint)'); }
+  if (e) return 'Evicted: ' + e.name + ' waiting to resume';
+  return 'Idle';
+}
+function waveTag(i) { const w = WAVES.find(w => w.nodes.includes(i)); return w ? w.tag : ''; }
+
+function render() {
+  if (!S) return;
+  // driver table
+  $('drvtable').innerHTML = Object.keys(DRIVER_CUDA).map(d => '<tr><td class="mono">' + d + '</td><td class="mono">CUDA ' + fmtC(DRIVER_CUDA[d]) + '</td></tr>').join('');
+  // preflight
+  const imgs = {};
+  W.forEach(w => { const k = w.image + '|' + w.cuda; (imgs[k] = imgs[k] || { image: w.image, cuda: w.cuda, n: 0, type: w.type === 'inf' ? 'inference' : (w.kind === 'notebook' ? 'notebooks' : 'training') }).n++; });
+  const rows = Object.values(imgs); rows.push({ image: 'new-model-server', cuda: 13.0, n: 0, type: 'planned, not deployed yet' });
+  const cm = DRIVER_CUDA[S.cur], tm = DRIVER_CUDA[S.target];
+  let bad = 0, badDeployed = 0;
+  $('pftable').innerHTML = rows.map(r => {
+    const a = r.cuda <= cm + 1e-9, b = r.cuda <= tm + 1e-9;
+    if (!b) { bad++; if (r.n) badDeployed++; }
+    return '<tr><td class="mono">' + r.image + '</td><td>' + (r.n ? r.n + ' x ' : '') + r.type + '</td><td class="num mono">' + fmtC(r.cuda) + '</td><td><span class="tag ' + (a ? 'ok' : 'crit') + '">' + (a ? 'Runs' : 'Fails') + '</span></td><td><span class="tag ' + (b ? 'ok' : 'crit') + '">' + (b ? 'Runs' : 'Fails') + '</span></td></tr>';
+  }).join('');
+  $('pfsum').innerHTML = badDeployed
+    ? '<span class="tag crit">Pre-flight blocked</span> ' + badDeployed + ' deployed image(s) need a newer CUDA than driver ' + S.target + ' supports (' + fmtC(tm) + '). Fix the image or pick a newer target driver before touching any node.'
+    : '<span class="tag ok">Pre-flight passed</span> Every deployed image runs on driver ' + S.target + (bad ? '. The planned image only runs after the upgrade, which is the reason for it.' : '.');
+
+  // banner
+  const wave = WAVES[Math.min(S.wave, 2)];
+  let cls = 'info', txt = '';
+  if (S.mode === 'idle') txt = 'Ready. Review pre-flight, then start the rollout.';
+  else if (S.mode === 'running') {
+    if (S.waveStatus === 'upgrading') txt = 'Running: ' + wave.name + ' upgrading.';
+    else if (S.waveStatus === 'soak') txt = 'Soak after ' + wave.name + ': ' + S.soak + ' of ' + S.soakTicks + ' ticks. Watching the inference SLO with real workloads.';
+    else { txt = 'Gate: ' + wave.name + ' is healthy. Approve to start ' + WAVES[S.wave + 1].name + '.'; cls = 'warn'; }
+    if (!timer && S.waveStatus !== 'gate') txt = txt.replace('Running:', 'Paused:');
+  } else if (S.mode === 'halted') { cls = S.halt.code === 'rolled-back' ? 'warn' : 'crit'; txt = 'Halted. ' + S.halt.msg; }
+  else if (S.mode === 'rollingback') { cls = 'warn'; txt = 'Rolling back to driver ' + S.cur + '.'; }
+  else if (S.mode === 'complete') { cls = 'ok'; txt = 'Complete at ' + clock() + (N.some(n => n.deferred) ? ', with deferred nodes.' : '. All nodes validated on driver ' + S.target + '.'); }
+  $('banner').className = 'banner ' + cls; $('banner').textContent = txt;
+
+  // metrics
+  const done = N.filter(n => n.state === 'done').length, prog = N.filter(n => ACTIVE.includes(n.state)).length, fail = N.filter(n => n.state === 'failed').length;
+  const inSvc = N.filter(n => n.state === 'ready' || n.state === 'done').length;
+  const serving = W.filter(w => w.type === 'inf' && w.status === 'running').length;
+  const jobs = W.filter(w => w.type === 'job');
+  const jr = jobs.filter(w => w.status === 'running').length, je = jobs.filter(w => w.status === 'evicted').length, jd = jobs.filter(w => w.status === 'done').length;
+  const pct = n => (n / 16 * 100) + '%';
+  $('metrics').innerHTML =
+    '<div class="metric"><div class="k">On target driver</div><div class="v">' + done + ' / 16</div><div class="d">' + prog + ' in progress, ' + fail + ' failed</div><div class="bar"><i class="b-done" style="width:' + pct(done) + '"></i><i class="b-prog" style="width:' + pct(prog) + '"></i><i class="b-fail" style="width:' + pct(fail) + '"></i></div></div>' +
+    '<div class="metric"><div class="k">GPUs in service</div><div class="v">' + inSvc + ' / 16</div><div class="d">' + (16 - inSvc) + ' out for upgrade or repair</div></div>' +
+    '<div class="metric"><div class="k">Inference serving</div><div class="v" style="color:' + (serving < SLO_MIN ? 'var(--crit)' : 'var(--ink)') + '">' + serving + ' / 6</div><div class="d">SLO needs ' + SLO_MIN + '. Breach ticks: ' + S.breach + '</div></div>' +
+    '<div class="metric"><div class="k">Jobs</div><div class="v">' + jr + ' running</div><div class="d">' + je + ' evicted, ' + jd + ' finished. Work lost: ' + S.lost + ' GPU-min</div></div>' +
+    '<div class="metric"><div class="k">Elapsed</div><div class="v">' + clock() + '</div><div class="d">simulated hh:mm</div></div>';
+
+  // fleet
+  const fl = $('fleet'); fl.innerHTML = '';
+  N.forEach(n => {
+    const b = el('button', 'node' + (S.sel === n.i ? ' sel' : ''));
+    b.dataset.s = n.state; b.type = 'button';
+    b.innerHTML = '<div class="top"><span>' + n.name + '</span><span>' + waveTag(n.i) + ' &middot; ' + n.group + '</span></div>' +
+      '<div class="st"><span class="tag ' + STATE_CLS[n.state] + '">' + (n.deferred ? 'Deferred' : STATE_TXT[n.state]) + '</span></div>' +
+      '<div class="mono small">driver ' + n.driver + '</div><div class="wl">' + wlLabel(n) + '</div>';
+    b.addEventListener('click', () => { S.sel = n.i; render(); });
+    fl.appendChild(b);
+  });
+
+  // detail
+  const n = N[S.sel], names = ['Operator validator pods ready', 'nvidia-smi shows the new driver', 'Allocatable GPUs equal capacity', 'DCGM diagnostic, level 2', 'CUDA test job with the node\'s own image'];
+  let chk = '<p class="muted">No validation has run on this node yet.</p>';
+  if (n.checks) chk = n.checks.list.map((c, k) => '<div class="chk-row"><span class="tag ' + (c === true ? 'ok' : c === false ? 'crit' : 'idle') + '">' + (c === true ? 'Pass' : c === false ? 'Fail' : 'Skipped') + '</span> ' + names[k] + '</div>').join('') + '<p class="small muted" style="margin-top:6px">Test image: ' + n.checks.image + ', driver ' + n.checks.driver + '</p>';
+  $('detail').innerHTML = '<div><h3>' + n.name + ' &middot; kernel group ' + n.group + '</h3><p>' + STATE_TXT[n.state] + ' &middot; driver <span class="mono">' + n.driver + '</span></p><p>' + wlLabel(n) + '</p>' + (n.note ? '<p class="banner ' + (n.state === 'failed' ? 'crit' : 'warn') + '">' + n.note + '</p>' : '') + '</div><div><h3>Validation before the node takes work again</h3>' + chk + '</div>';
+
+  // log
+  $('log').innerHTML = S.log.slice(0, 120).map(l => '<div class="' + l.lvl + '"><span class="muted">' + l.t + '</span><span>' + l.msg + '</span></div>').join('');
+
+  // lesson
+  const sc = scen();
+  $('lesson').innerHTML = '<h2>Scenario: ' + sc.title + '</h2><h3>What to try</h3><ul>' + sc.try.map(t => '<li>' + t + '</li>').join('') + '</ul><h3>In short</h3><div class="quote">' + sc.say + '</div>' +
+    '<h3 style="margin-top:12px">Rollout order in real life</h3><p class="small">Triage the CVE, test compatibility in staging, canary with a soak, gated waves, validate before each node returns, and keep a rehearsed rollback.</p>';
+
+  // buttons
+  const m = S.mode, halted = m === 'halted';
+  $('b-run').textContent = m === 'idle' ? 'Start rollout' : (timer ? 'Pause' : 'Continue');
+  $('b-run').disabled = !(m === 'idle' || m === 'running' || m === 'rollingback');
+  $('b-step').disabled = m === 'complete' || m === 'idle' && false;
+  $('b-gate').disabled = !(m === 'running' && S.waveStatus === 'gate');
+  $('b-gate').classList.toggle('glow', m === 'running' && S.waveStatus === 'gate');
+  $('b-fix').disabled = !(halted && S.halt && ['drain-pdb', 'validation', 'rolled-back'].includes(S.halt.code));
+  $('b-defer').disabled = !N.some(n => n.state === 'draining' && n.drainTicks >= DRAIN_TIMEOUT);
+  $('b-resume').disabled = !(halted && !N.some(n => n.state === 'failed'));
+  $('b-resume').classList.toggle('glow', halted && !N.some(n => n.state === 'failed'));
+  $('b-rbf').disabled = !N.some(n => n.state === 'failed') || m === 'rollingback';
+  $('b-rba').disabled = !N.some(n => n.state === 'done' || n.state === 'failed') || m === 'rollingback';
+}
+
+/* ---------- wire up ---------- */
+(function setup() {
+  $('scenario').innerHTML = SCEN.map((s, i) => '<option value="' + i + '">' + s.name + '</option>').join('');
+  const drv = Object.keys(DRIVER_CUDA).map(d => '<option value="' + d + '">' + d + ' (CUDA ' + fmtC(DRIVER_CUDA[d]) + ')</option>').join('');
+  $('cur').innerHTML = drv; $('target').innerHTML = drv;
+  function applyScenario() {
+    const s = scen();
+    $('cur').value = s.cur; $('target').value = s.target; $('pdb').value = s.pdb; $('v-pdb').textContent = s.pdb; $('policy').value = s.policy;
+    init();
+  }
+  $('scenario').addEventListener('change', applyScenario);
+  $('cur').addEventListener('change', init); $('target').addEventListener('change', init);
+  $('par').addEventListener('input', e => { $('v-par').textContent = e.target.value; S.parallel = +e.target.value; });
+  $('soak').addEventListener('input', e => { $('v-soak').textContent = e.target.value; S.soakTicks = +e.target.value; });
+  $('pdb').addEventListener('input', e => { $('v-pdb').textContent = e.target.value; S.pdb = +e.target.value; });
+  $('policy').addEventListener('change', e => { S.policy = e.target.value; log('info', 'Training policy changed to: ' + e.target.selectedOptions[0].text); render(); });
+  $('auto').addEventListener('change', e => { S.autoGate = e.target.checked; if (S.autoGate && S.mode === 'running' && S.waveStatus === 'gate') approve(); render(); });
+  $('speed').addEventListener('change', () => { if (timer) { stop(); go(); } });
+  $('b-run').addEventListener('click', startOrPause);
+  $('b-step').addEventListener('click', () => { if (S.mode === 'idle') { S.mode = 'running'; log('info', 'Rollout started: ' + WAVES[0].name + '.'); } stop(); tick(); });
+  $('b-gate').addEventListener('click', () => { approve(); go(); render(); });
+  $('b-fix').addEventListener('click', applyFix);
+  $('b-defer').addEventListener('click', defer);
+  $('b-resume').addEventListener('click', resume);
+  $('b-rbf').addEventListener('click', rollbackFailed);
+  $('b-rba').addEventListener('click', rollbackAll);
+  $('b-reset').addEventListener('click', init);
+  applyScenario();
+})();
+</script>
+
+<script>
+/* Course frame: report this page's height and follow the course theme. */
+(function(){
+  if(parent===window)return;
+  function send(){parent.postMessage({lab:1,height:Math.ceil(document.body.getBoundingClientRect().height)+4},"*");}
+  new ResizeObserver(send).observe(document.body);addEventListener("load",send);
+  addEventListener("message",function(e){if(e.source!==parent||!e.data||!("labTheme" in e.data))return;
+    if(e.data.labTheme)document.documentElement.dataset.theme=e.data.labTheme;else delete document.documentElement.dataset.theme;});
+})();
+</script>
+</body></html>

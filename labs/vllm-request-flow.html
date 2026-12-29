@@ -1,0 +1,541 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>vLLM Request Flow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#f7f6f2; --fg:#1d2327; --muted:#5d676d; --line:#aab3b8; --card:#ffffff; --soft:#ecebe4;
+  --accent:#1f5fbf; --warn:#c2410c; --ok:#17794a;
+  --c0:#bfd7ff; --c1:#ffd9a8; --c2:#c9ecc0; --c3:#f4c6e4; --c4:#d9cdf5; --c5:#fbf0a6;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#14181b; --fg:#e6e9eb; --muted:#9aa5ab; --line:#4a555b; --card:#1d2328; --soft:#242b30;
+    --accent:#6ea8ff; --warn:#ff9558; --ok:#5ed39a;
+    --c0:#254a80; --c1:#7a4a14; --c2:#2f6a2a; --c3:#7c2f66; --c4:#4b3a85; --c5:#6e6410;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14181b; --fg:#e6e9eb; --muted:#9aa5ab; --line:#4a555b; --card:#1d2328; --soft:#242b30;
+  --accent:#6ea8ff; --warn:#ff9558; --ok:#5ed39a;
+  --c0:#254a80; --c1:#7a4a14; --c2:#2f6a2a; --c3:#7c2f66; --c4:#4b3a85; --c5:#6e6410;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,sans-serif;
+  padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:980px;margin:0 auto}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;text-wrap:balance;margin:0}
+h1{font-size:30px;line-height:1.15}
+h2{font-size:20px;margin:40px 0 6px}
+.lead{color:var(--muted);max-width:68ch;margin:8px 0 22px}
+figure{margin:0}
+figcaption{color:var(--muted);font-size:13.5px;max-width:78ch;margin-top:8px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.scroll svg{display:block;min-width:820px;width:100%;height:auto}
+svg text{fill:currentColor;font:12px Inter,system-ui,sans-serif}
+svg .b{font-weight:600}
+svg .m{fill:var(--muted)}
+svg .box{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+svg .hot{fill:var(--card);stroke:var(--accent);stroke-width:2}
+svg .poolbox{fill:var(--soft);stroke:var(--line);stroke-width:1.5}
+svg .ln{stroke:currentColor;stroke-width:1.6;fill:none}
+svg .lw{stroke:var(--warn);stroke-width:2;fill:none;stroke-dasharray:6 4}
+svg .lm{stroke:var(--muted);stroke-width:1.4;fill:none;stroke-dasharray:3 4}
+svg .twarn{fill:var(--warn)}
+svg .ta{fill:var(--accent)}
+svg .mk{fill:currentColor}
+svg .mw{fill:var(--warn)}
+svg .cell{fill:var(--bg);stroke:var(--line);stroke-width:1}
+ol.steps{padding-left:20px;max-width:74ch}
+ol.steps li{margin:6px 0}
+.sim{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:16px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+button{font:inherit;font-weight:500;color:var(--fg);background:var(--soft);border:1px solid var(--line);
+  border-radius:8px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--soft);border-radius:8px;padding:8px 10px;min-width:0}
+.kpi b{display:block;font:700 22px "Space Grotesk",Inter,sans-serif}
+.kpi span{color:var(--muted);font-size:12px}
+.kpi.alert b{color:var(--warn)}
+.pool{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin-bottom:6px}
+.blk{border:1.5px solid var(--line);border-radius:6px;min-height:58px;padding:4px;background:var(--bg);
+  display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.blk .l{font:700 14px "Space Grotesk",sans-serif;line-height:1}
+.blk .s{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
+.blk .s i{display:block;height:7px;border-radius:2px;background:rgba(127,127,127,.25)}
+.blk .s i.f{background:var(--fg);opacity:.75}
+.blk.rc{outline:2px dashed var(--warn);outline-offset:1px}
+.blk small{font:600 10px Inter,sans-serif;color:var(--warn);text-transform:uppercase;letter-spacing:.05em}
+.blk.free{border-style:dashed;color:var(--muted)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0}
+.col{min-width:0}
+.col h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 6px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px;min-height:34px}
+.chip{border-radius:7px;padding:4px 9px;font-size:13px;border:1px solid var(--line);color:var(--fg)}
+.empty{color:var(--muted);font-size:13px}
+.log{font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--soft);border-radius:8px;padding:10px;min-height:120px;overflow-wrap:anywhere}
+.log div.w{color:var(--warn)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.tw{overflow-x:auto}
+.say{border-left:4px solid var(--accent);background:var(--card);padding:12px 16px;border-radius:0 8px 8px 0;max-width:78ch}
+.note{color:var(--muted);font-size:13.5px;max-width:78ch}
+
+.trace .comps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.comp{border:1.5px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--bg);font-size:13px;min-width:0}
+.comp small{display:block;color:var(--muted);font-size:12px}
+.comp.on{border-color:var(--accent);background:var(--card);box-shadow:0 0 0 2px var(--accent)}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px}
+.tgrid>div{min-width:0}
+.tcard{background:var(--soft);border-radius:8px;padding:12px 14px}
+.tcard h3{margin:0 0 4px;font:700 16px "Space Grotesk",Inter,sans-serif}
+.tcard p{margin:0 0 8px}
+pre.data{margin:0;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.tblk{margin-bottom:10px}
+.tblk h4{margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.sq{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:2px;padding:5px;border:1.5px dashed var(--line);border-radius:6px}
+.sq.al{border-style:solid;border-color:var(--accent)}
+.sq i{display:block;aspect-ratio:1;border-radius:2px;background:rgba(127,127,127,.22)}
+.sq i.p{background:var(--ptok)}
+.sq i.g{background:var(--ok)}
+.stream{font:15px/1.5 Inter,sans-serif;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:42px}
+.stream .stop{color:var(--warn);font:600 12px Inter,sans-serif;margin-left:6px}
+.tmeta{color:var(--muted);font-size:13px;margin-top:6px}
+.copyrow{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin:8px 0 0}
+.copyrow pre.data{flex:1 1 320px}
+</style>
+<link rel="stylesheet" href="lab.css">
+
+<div class="wrap">
+<h1>Queues and cache blocks</h1>
+<p class="lead">Add requests until the cache is full, and watch what the scheduler does. The numbers are small so that you can follow them.</p>
+
+<h2 style="margin-top:20px">Try it</h2>
+<p class="note">A tiny pool of 16 blocks, 4 tokens each (real blocks are larger). Add requests until the pool fills, then press Step and watch who gets preempted. Request sizes are random. When a preempted request resumes, its blocks get an orange dashed outline marked "redo", and the counters show how many tokens were processed again. In real vLLM, prefix caching can sometimes reuse blocks that were not yet overwritten, so the real cost can be lower.</p>
+
+<div class="sim">
+  <div class="ctl">
+    <button id="add">Add request</button>
+    <button id="burst">Add 4 requests</button>
+    <button id="step">Step</button>
+    <button id="auto" aria-pressed="false">Auto-run</button>
+    <button id="reset">Reset</button>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><b id="kRun">0</b><span>running</span></div>
+    <div class="kpi"><b id="kWait">0</b><span>waiting</span></div>
+    <div class="kpi"><b id="kCache">0%</b><span>cache blocks used</span></div>
+    <div class="kpi" id="kPreBox"><b id="kPre">0</b><span>preemptions</span></div>
+    <div class="kpi"><b id="kRe">0</b><span>tokens recomputed (wasted work)</span></div>
+    <div class="kpi"><b id="kWork">0</b><span>tokens processed this step</span></div>
+  </div>
+  <div class="pool" id="pool" aria-label="KV cache block pool"></div>
+  <div class="note" style="margin-bottom:4px">Each block holds 4 token slots. A dark slot holds a token; light slots are space already given to the request.</div>
+  <div class="cols">
+    <div class="col"><h3>Waiting queue (front first)</h3><div class="chips" id="qWait"></div></div>
+    <div class="col"><h3>Running (oldest first)</h3><div class="chips" id="qRun"></div></div>
+  </div>
+  <div class="log" id="log" aria-live="polite"></div>
+</div>
+
+<h2>What you would see in the real metrics</h2>
+<div class="tw"><table>
+<thead><tr><th>In the simulator</th><th>In vLLM</th></tr></thead>
+<tbody>
+<tr><td>running count</td><td><code>vllm:num_requests_running</code> (requests in the current batch)</td></tr>
+<tr><td>waiting count</td><td><code>vllm:num_requests_waiting</code> (requests with no room yet)</td></tr>
+<tr><td>cache blocks used</td><td><code>vllm:kv_cache_usage_perc</code> (1 means 100% full)</td></tr>
+<tr><td>preemptions</td><td><code>vllm:num_preemptions_total</code> (total since the server started)</td></tr>
+</tbody></table></div>
+
+<details class="more"><summary>More: the path of a request, and what happens in one step</summary>
+<figure>
+<div class="scroll">
+<svg class="wide" viewBox="0 0 830 300" role="img" aria-label="A request enters the API server, waits in a queue, is admitted by the scheduler when KV cache blocks are free, runs on the GPU, and streams tokens back. Under memory pressure the scheduler preempts the newest running request back to the queue.">
+<defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="mk"/></marker>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="mw"/></marker>
+</defs>
+
+<!-- row of components -->
+<rect class="box" x="10" y="60" width="110" height="46" rx="8"/>
+<text class="b" x="65" y="80" text-anchor="middle">Client</text>
+<text class="m" x="65" y="96" text-anchor="middle">your app</text>
+
+<rect class="box" x="150" y="60" width="130" height="46" rx="8"/>
+<text class="b" x="215" y="80" text-anchor="middle">API server</text>
+<text class="m" x="215" y="96" text-anchor="middle">key check · tokenise</text>
+
+<rect class="hot" x="320" y="60" width="110" height="46" rx="8"/>
+<text class="b" x="375" y="80" text-anchor="middle">Waiting queue</text>
+<text class="m" x="375" y="96" text-anchor="middle">FCFS order</text>
+
+<rect class="hot" x="470" y="60" width="120" height="46" rx="8"/>
+<text class="b" x="530" y="80" text-anchor="middle">Scheduler</text>
+<text class="m" x="530" y="96" text-anchor="middle">runs every step</text>
+
+<rect class="box" x="630" y="60" width="150" height="46" rx="8"/>
+<text class="b" x="705" y="80" text-anchor="middle">GPU: running batch</text>
+<text class="m" x="705" y="96" text-anchor="middle">prefill + decode, sample</text>
+
+<!-- forward arrows -->
+<line class="ln" x1="120" y1="83" x2="148" y2="83" marker-end="url(#arr)"/>
+<line class="ln" x1="280" y1="83" x2="318" y2="83" marker-end="url(#arr)"/>
+<line class="ln" x1="430" y1="83" x2="468" y2="83" marker-end="url(#arr)"/>
+<line class="ln" x1="590" y1="83" x2="628" y2="83" marker-end="url(#arr)"/>
+<text class="m" x="134" y="52" text-anchor="middle">+ key</text>
+<text class="m" x="299" y="52" text-anchor="middle">tokens</text>
+<text class="m" x="449" y="52" text-anchor="middle">admit</text>
+<text class="m" x="609" y="52" text-anchor="middle">batch</text>
+
+<!-- preemption loop -->
+<path class="lw" d="M520 60 C520 22 385 22 385 58" marker-end="url(#arw)"/>
+<text class="twarn b" x="452" y="16" text-anchor="middle">preempt newest running request</text>
+
+<!-- KV pool -->
+<rect class="poolbox" x="420" y="160" width="370" height="76" rx="10"/>
+<text class="b" x="435" y="180">KV cache block pool</text>
+<text class="m" x="435" y="196">80,000 tokens = 5,000 blocks of 16 tokens</text>
+<g>
+<rect class="cell" x="435" y="206" width="28" height="18" rx="3"/><rect class="cell" x="468" y="206" width="28" height="18" rx="3"/><rect class="cell" x="501" y="206" width="28" height="18" rx="3"/><rect class="cell" x="534" y="206" width="28" height="18" rx="3"/><rect class="cell" x="567" y="206" width="28" height="18" rx="3"/><rect class="cell" x="600" y="206" width="28" height="18" rx="3"/><rect class="cell" x="633" y="206" width="28" height="18" rx="3"/><rect class="cell" x="666" y="206" width="28" height="18" rx="3"/>
+</g>
+<text class="m" x="706" y="220">block tables</text>
+
+<line class="ln" x1="530" y1="108" x2="530" y2="158" marker-end="url(#arr)"/>
+<text class="m" x="538" y="134">allocate / free</text>
+<line class="ln" x1="705" y1="108" x2="705" y2="158" marker-start="url(#arr)" marker-end="url(#arr)"/>
+<text class="m" x="713" y="134">read / write KV</text>
+
+<!-- metrics -->
+<rect class="box" x="150" y="150" width="256" height="56" rx="8"/>
+<text class="b" x="162" y="171">/metrics</text>
+<text class="m" x="162" y="188">running · waiting · cache · preemptions</text>
+<text class="m" x="162" y="201">may be open without a key</text>
+<line class="lm" x1="215" y1="108" x2="215" y2="148" marker-end="url(#arr)"/>
+
+<!-- stream back -->
+<path class="ln" d="M780 83 L806 83 L806 272 L65 272 L65 108" marker-end="url(#arr)"/>
+<text class="m" x="436" y="266" text-anchor="middle">tokens streamed back one by one</text>
+</svg>
+<svg class="phone" viewBox="0 0 360 474" role="img" aria-label="A request enters the API server, waits in a queue, is admitted by the scheduler when KV cache blocks are free, runs on the GPU, and streams tokens back. Under memory pressure the scheduler preempts the newest running request back to the queue.">
+<defs><marker id="arr-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="mk"/></marker><marker id="arrA-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="mkA"/></marker><marker id="arw-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="mw"/></marker></defs>
+<rect class="box" x="50" y="10" width="170" height="44" rx="8"/><text class="b" x="135.0" y="30.0" text-anchor="middle">Client</text><text class="m" x="135.0" y="45.0" text-anchor="middle">your app</text>
+<rect class="box" x="50" y="80" width="170" height="44" rx="8"/><text class="b" x="135.0" y="100.0" text-anchor="middle">API server</text><text class="m" x="135.0" y="115.0" text-anchor="middle">key check, tokenise</text>
+<rect class="hot" x="50" y="150" width="170" height="44" rx="8"/><text class="b" x="135.0" y="170.0" text-anchor="middle">Waiting queue</text><text class="m" x="135.0" y="185.0" text-anchor="middle">first come, first served</text>
+<rect class="hot" x="50" y="220" width="170" height="44" rx="8"/><text class="b" x="135.0" y="240.0" text-anchor="middle">Scheduler</text><text class="m" x="135.0" y="255.0" text-anchor="middle">runs every step</text>
+<rect class="box" x="50" y="290" width="170" height="44" rx="8"/><text class="b" x="135.0" y="310.0" text-anchor="middle">GPU: running batch</text><text class="m" x="135.0" y="325.0" text-anchor="middle">prefill and decode</text>
+<rect class="box" x="262" y="80" width="92" height="44" rx="8"/><text class="b" x="308.0" y="106.0" text-anchor="middle">/metrics</text>
+<path class="lm" d="M220 102H260" marker-end="url(#arr-m)"/>
+<path class="ln" d="M135 54V78" marker-end="url(#arr-m)"/>
+<path class="ln" d="M135 124V148" marker-end="url(#arr-m)"/>
+<path class="ln" d="M135 194V218" marker-end="url(#arr-m)"/>
+<path class="ln" d="M135 264V288" marker-end="url(#arr-m)"/>
+<path class="lw" d="M220 234H244V180H222" marker-end="url(#arw-m)"/>
+<text class="twarn b" x="252" y="203">preempt</text><text class="twarn" x="252" y="219">the newest</text>
+<path class="ln" d="M220 252H240V388" marker-end="url(#arr-m)"/>
+<text class="m" x="248" y="318">allocate,</text><text class="m" x="248" y="334">free</text>
+<path class="ln" d="M135 336V388" marker-start="url(#arr-m)" marker-end="url(#arr-m)"/><text class="m" x="143" y="366">read, write</text>
+<path class="ln" d="M50 312H20V32H48" marker-end="url(#arr-m)"/>
+<text class="m" x="14" y="176" text-anchor="middle" transform="rotate(-90 14 176)">tokens streamed back</text>
+<rect class="poolbox" x="30" y="390" width="310" height="76" rx="10"/><text class="b" x="44" y="411">KV cache block pool</text><text class="m" x="44" y="428">80,000 tokens = 5,000 blocks of 16</text><rect class="cell" x="44" y="438" width="28" height="18" rx="3"/><rect class="cell" x="77" y="438" width="28" height="18" rx="3"/><rect class="cell" x="110" y="438" width="28" height="18" rx="3"/><rect class="cell" x="143" y="438" width="28" height="18" rx="3"/><rect class="cell" x="176" y="438" width="28" height="18" rx="3"/><rect class="cell" x="209" y="438" width="28" height="18" rx="3"/><rect class="cell" x="242" y="438" width="28" height="18" rx="3"/><rect class="cell" x="275" y="438" width="28" height="18" rx="3"/>
+</svg>
+</div>
+<figcaption>The queue and the block pool are the two places a request can get stuck. A request waits when the pool has no free blocks for its prompt. A running request is preempted when it needs one more block and none is left.</figcaption>
+</figure>
+
+<h2>What happens in one scheduler step</h2>
+<ol class="steps">
+<li><b>Decode.</b> Every running request produces one token. If its last block is full, it asks for a new one.</li>
+<li><b>No block free?</b> The newest running request is preempted: its blocks are freed and it goes to the front of the waiting queue. Its KV cache is thrown away, but the tokens it already generated are kept. When it resumes, prefill runs again over the prompt plus those tokens to rebuild the cache.</li>
+<li><b>Admit.</b> The first request in the waiting queue starts if enough blocks are free for its prompt. If it does not fit, everything behind it waits too.</li>
+<li><b>Finish.</b> A request that reached its last token frees all its blocks at once.</li>
+</ol>
+
+</details>
+<details class="more"><summary>More: follow one prompt from start to end</summary>
+<p class="note">The prompt is "What is the capital of India?". Press Next to move one step. The highlighted boxes show where the request is, and the panel on the right shows the KV cache blocks (16 tokens each, as in older versions) and the text streamed so far. The totals (16 prompt tokens, 9 generated) and the split into pieces are illustrations.</p>
+<div class="sim trace" id="trace">
+  <div class="ctl">
+    <button id="tBack">Back</button>
+    <button id="tNext">Next</button>
+    <button id="tPlay" aria-pressed="false">Play</button>
+    <button id="tReset">Reset</button>
+    <span class="note" id="tCount" style="align-self:center"></span>
+  </div>
+  <div class="comps">
+    <div class="comp" id="cp-client">Client<small>your app</small></div>
+    <div class="comp" id="cp-api">API server<small>key, template, tokens</small></div>
+    <div class="comp" id="cp-queue">Waiting queue<small>engine core</small></div>
+    <div class="comp" id="cp-sched">Scheduler<small>engine core</small></div>
+    <div class="comp" id="cp-kv">KV cache manager<small>block pool</small></div>
+    <div class="comp" id="cp-gpu">GPU worker<small>model + sampler</small></div>
+  </div>
+  <div class="tgrid">
+    <div class="tcard"><h3 id="tTitle"></h3><p id="tText"></p><pre class="data" id="tData"></pre></div>
+    <div>
+      <div class="tblk"><h4>KV cache blocks of this request</h4>
+        <div class="sq" id="sq1"></div><div style="height:6px"></div><div class="sq" id="sq2"></div>
+        <div class="tmeta" id="tMem"></div></div>
+      <div class="tblk"><h4>Streamed to the client</h4><div class="stream" id="tOut"></div></div>
+    </div>
+  </div>
+  <div class="copyrow">
+    <pre class="data" id="curl">curl -s localhost:8000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $VLLM_API_KEY" \
+  -d '{"model":"vllm-learn","max_tokens":32,"temperature":0,"messages":[{"role":"user","content":"What is the capital of India?"}]}'</pre>
+    <button id="tCopy">Copy command</button>
+  </div>
+  <p class="tmeta">Run this against your own vLLM server and read <code>usage</code> in the answer: <code>prompt_tokens</code> and <code>completion_tokens</code> are where 16 and 9 came from. Use a different prompt to see them change.</p>
+</div>
+
+</details>
+<h2>The whole flow in one paragraph</h2>
+<p class="say">A request comes in through the API server, gets tokenised and waits in a queue. The scheduler runs a loop: at every step it decodes one token for each running request, admits waiting requests if enough cache blocks are free, and releases blocks when a request finishes. If the cache runs out, it preempts the newest running request and recomputes it later, so users see slower answers, not errors. Watch running, waiting, cache usage and preemptions.</p>
+</div>
+
+<script>
+(function(){
+  var BS=4, N=16, MAXSEQ=8;
+  var LET="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  var pool, waiting, running, nextId, preempts, logs, tick, timer=null, recomputed, stepWork, flash;
+
+  function rnd(a,b){return a+Math.floor(Math.random()*(b-a+1));}
+  function blocksFor(tokens){return Math.ceil(tokens/BS);}
+  function owned(r){var c=0;for(var i=0;i<N;i++)if(pool[i]===r.id)c++;return c;}
+  function freeCount(){var c=0;for(var i=0;i<N;i++)if(pool[i]===null)c++;return c;}
+  function alloc(r){var i=pool.indexOf(null);if(i<0)return false;pool[i]=r.id;return true;}
+  function freeAll(r){for(var i=0;i<N;i++)if(pool[i]===r.id)pool[i]=null;}
+  function say(t,warn){logs.unshift({t:tick,m:t,w:!!warn});if(logs.length>9)logs.pop();}
+
+  function newReq(){
+    var r={id:nextId,name:LET[nextId%26],color:nextId%6,prompt:rnd(5,9),maxOut:rnd(6,12),gen:0};
+    nextId++;waiting.push(r);
+    say("request "+r.name+" arrives: "+r.prompt+" prompt tokens, up to "+r.maxOut+" output tokens");
+  }
+
+  function finish(r){
+    freeAll(r);
+    running=running.filter(function(x){return x!==r;});
+    say("request "+r.name+" finished, its blocks are freed");
+  }
+
+  function preempt(v){
+    freeAll(v);
+    running=running.filter(function(x){return x!==v;});
+    waiting.unshift(v);
+    preempts++;
+    say("cache full: request "+v.name+" (newest running) is preempted. Its "+(v.prompt+v.gen)+" tokens of KV cache are thrown away; the "+v.gen+" tokens it already generated are kept. It goes back to the front of the queue",true);
+  }
+
+  function step(){
+    tick++;stepWork=0;flash={};
+    var order=running.slice();
+    order.forEach(function(r){
+      if(running.indexOf(r)<0)return;
+      var need=blocksFor(r.prompt+r.gen+1);
+      while(owned(r)<need){
+        if(!alloc(r)){
+          var victim=running[running.length-1];
+          preempt(victim);
+          if(victim===r)break;
+        }
+      }
+      if(running.indexOf(r)<0)return;
+      stepWork++;
+      r.gen++;
+      if(r.gen>=r.maxOut)finish(r);
+    });
+    while(waiting.length&&running.length<MAXSEQ){
+      var r=waiting[0];
+      var need=blocksFor(r.prompt+r.gen+1);
+      if(freeCount()<need){
+        say("request "+r.name+" waits: needs "+need+" blocks, only "+freeCount()+" free (requests behind it wait too)");
+        break;
+      }
+      waiting.shift();
+      for(var i=0;i<need;i++)alloc(r);
+      var redo=r.prompt+r.gen, again=r.gen>0;
+      stepWork+=redo;
+      if(again){recomputed+=redo;flash[r.id]=true;}
+      r.gen++;
+      running.push(r);
+      say(again?"request "+r.name+" resumes: prefill runs again over "+redo+" tokens ("+r.prompt+" prompt + "+(redo-r.prompt)+" already generated) to rebuild the lost KV cache, takes "+need+" blocks":"request "+r.name+" admitted: prefill of "+r.prompt+" tokens, takes "+need+" blocks",again);
+      if(r.gen>=r.maxOut)finish(r);
+    }
+    if(!running.length&&!waiting.length&&!(logs[0]&&logs[0].m.indexOf("idle")===0))say("idle: nothing running or waiting");
+    render();
+  }
+
+  function chip(r,extra){
+    var s=document.createElement("span");
+    s.className="chip";s.style.background="var(--c"+r.color+")";
+    s.textContent=r.name+" · "+r.prompt+"+"+r.gen+"/"+r.maxOut+(extra||"");
+    return s;
+  }
+
+  function render(){
+    var byId={};running.concat(waiting).forEach(function(r){byId[r.id]=r;});
+    var seen={};
+    var poolEl=document.getElementById("pool");poolEl.innerHTML="";
+    for(var i=0;i<N;i++){
+      var id=pool[i],b=document.createElement("div");
+      b.className="blk";
+      if(id===null){b.className+=" free";b.innerHTML='<span class="l">free</span>';}
+      else{
+        var r=byId[id];
+        seen[id]=(seen[id]||0);
+        var tokens=r.prompt+r.gen, fill=Math.max(0,Math.min(BS,tokens-seen[id]*BS));
+        seen[id]++;
+        b.style.background="var(--c"+r.color+")";
+        var s="";for(var k=0;k<BS;k++)s+='<i class="'+(k<fill?"f":"")+'"></i>';
+        if(flash[id])b.className+=" rc";
+        b.innerHTML='<span class="l">'+r.name+(flash[id]?' <small>redo</small>':'')+'</span><span class="s">'+s+'</span>';
+      }
+      poolEl.appendChild(b);
+    }
+    var qw=document.getElementById("qWait"),qr=document.getElementById("qRun");
+    qw.innerHTML="";qr.innerHTML="";
+    if(!waiting.length)qw.innerHTML='<span class="empty">empty</span>';
+    if(!running.length)qr.innerHTML='<span class="empty">empty</span>';
+    waiting.forEach(function(r){qw.appendChild(chip(r,r.gen>0?" · KV lost, redo "+(r.prompt+r.gen)+" tok":""));});
+    running.forEach(function(r){qr.appendChild(chip(r));});
+    var used=N-freeCount();
+    document.getElementById("kRun").textContent=running.length;
+    document.getElementById("kWait").textContent=waiting.length;
+    document.getElementById("kCache").textContent=Math.round(100*used/N)+"%";
+    document.getElementById("kPre").textContent=preempts;
+    document.getElementById("kRe").textContent=recomputed;
+    document.getElementById("kWork").textContent=stepWork;
+    document.getElementById("kPreBox").className="kpi"+(preempts>0?" alert":"");
+    var lg=document.getElementById("log");lg.innerHTML="";
+    logs.forEach(function(e){
+      var d=document.createElement("div");if(e.w)d.className="w";
+      d.textContent="step "+e.t+": "+e.m;lg.appendChild(d);
+    });
+  }
+
+  function setAuto(on){
+    var b=document.getElementById("auto");
+    if(on&&!timer){timer=setInterval(step,900);}
+    if(!on&&timer){clearInterval(timer);timer=null;}
+    b.className=on?"on":"";b.setAttribute("aria-pressed",on?"true":"false");
+  }
+
+  function reset(){
+    setAuto(false);
+    pool=[];for(var i=0;i<N;i++)pool.push(null);
+    waiting=[];running=[];nextId=0;preempts=0;logs=[];tick=0;recomputed=0;stepWork=0;flash={};
+    newReq();newReq();newReq();
+    render();
+  }
+
+  document.getElementById("add").onclick=function(){newReq();render();};
+  document.getElementById("burst").onclick=function(){for(var i=0;i<4;i++)newReq();render();};
+  document.getElementById("step").onclick=step;
+  document.getElementById("auto").onclick=function(){setAuto(!timer);};
+  document.getElementById("reset").onclick=reset;
+  reset();
+})();
+
+(function(){
+  var BS=16, PROMPT=16;
+  var words=["The","capital","of","India","is","New","Delhi","."];
+  var S=[];
+  S.push({c:["client"],t:"The client sends the request",x:"An HTTP POST to /v1/chat/completions with the API key, the model name and max_tokens.",
+    d:'POST /v1/chat/completions\nAuthorization: Bearer ****\n{"model":"vllm-learn","max_tokens":32,\n "messages":[{"role":"user","content":"What is the capital of India?"}]}',
+    blocks:0,used:0,out:0,mem:"Nothing is allocated yet."});
+  S.push({c:["api"],t:"API server: key check and chat template",x:"A wrong or missing key stops here with 401. Then the text is wrapped in the chat template of the model. Each model family has its own; this one looks like ChatML (an example).",
+    d:"<s><|im_start|>user\nWhat is the capital of India?<|im_end|>\n<|im_start|>assistant\n",blocks:0,used:0,out:0,mem:"Nothing is allocated yet."});
+  S.push({c:["api"],t:"Tokenise",x:"The text becomes token IDs. The total of 16 and the split into pieces are illustrations.",
+    d:"<s> | <|im_start|> | user | \\n | What | is | the | capital | of | India | ? | <|im_end|> | \\n | <|im_start|> | assistant | \\n\n= "+PROMPT+" tokens (example)",blocks:0,used:0,out:0,mem:"Nothing is allocated yet."});
+  S.push({c:["queue"],t:"The request enters the waiting queue",x:"The frontend hands the token IDs to the engine core. The request waits there until the scheduler has room for it.",
+    d:"waiting = [ request 1 ]\nrunning = [ ]",blocks:0,used:0,out:0,mem:"Nothing is allocated yet."});
+  S.push({c:["sched","kv"],t:"The scheduler admits it and 1 block is allocated",x:"The "+PROMPT+" prompt tokens fill exactly one block of "+BS+" tokens. The request's block table now points at one physical block.",
+    d:"waiting = [ ]\nrunning = [ request 1 ]\nblock table: request 1 -> [ block 17 ]",blocks:1,used:0,out:0,mem:"1 block allocated, still empty."});
+  S.push({c:["gpu"],t:"Prefill: the whole prompt in one pass",x:"All "+PROMPT+" prompt tokens go through the model together, which is limited by compute. Their keys and values are written into the block. The model samples the first token, \"The\". This is the time to first token.",
+    d:"input: "+PROMPT+" tokens\noutput: \"The\"",blocks:1,used:PROMPT,out:1,mem:PROMPT+" of "+BS+" slots filled."});
+  var allWords=words.concat(["<EOS>"]);
+  for(var k=2;k<=9;k++){
+    (function(k){
+      var w=allWords[k-1], used=PROMPT+k-1, blocks=used>BS?2:1, eos=(k===9);
+      var x="One new token per step. The GPU reads all the weights once (about 4 GB), attends over the cached keys and values, and samples the next token. At an example speed of 50 tokens per second, a step takes 20 ms.";
+      if(used===BS+1)x="Block 1 is full ("+BS+" tokens), so the scheduler allocates a second block. Then the step runs as before.";
+      if(eos)x="The model emits the end-of-sequence token, so the request stops here even though max_tokens was 32. max_tokens is only a cap.";
+      S.push({c:eos?["gpu","sched"]:["gpu","sched"].concat(used===BS+1?["kv"]:[]),
+        t:eos?"Decode step "+(k-1)+": end of sequence":"Decode step "+(k-1)+": \""+w+"\"",x:x,
+        d:"input: previous token\noutput: "+(eos?"<EOS> (stop)":"\""+w+"\"")+"\nKV cache now holds "+used+" tokens",
+        blocks:blocks,used:used,out:eos?8:k,stop:eos,
+        mem:used+" tokens in "+blocks+(blocks>1?" blocks.":" block.")});
+    })(k);
+  }
+  S.push({c:["sched","kv","api"],t:"Finish: blocks freed, final chunk sent",x:"The last stream chunk carries finish_reason \"stop\". Both blocks return to the free pool. The prompt block may stay in the prefix cache for a later request that starts the same way. The counters in /metrics update.",
+    d:"usage: prompt_tokens "+PROMPT+", completion_tokens 9, total 25 (example)\nrunning = [ ]   waiting = [ ]",blocks:0,used:0,out:8,stop:true,mem:"All blocks are free again."});
+
+  var ids=["client","api","queue","sched","kv","gpu"], i=0, timer=null;
+  function $(id){return document.getElementById(id);}
+  function fill(el,blocks,used,from){
+    el.innerHTML="";
+    for(var n=0;n<BS;n++){
+      var q=document.createElement("i");
+      var idx=from+n;
+      if(idx<used){q.className=(idx<PROMPT)?"p":"g";}
+      el.appendChild(q);
+    }
+    el.className="sq"+(blocks>(from/BS)?" al":"");
+  }
+  function show(){
+    var s=S[i];
+    $("tTitle").textContent=s.t;$("tText").textContent=s.x;$("tData").textContent=s.d;
+    ids.forEach(function(id){$("cp-"+id).className="comp"+(s.c.indexOf(id)>=0?" on":"");});
+    fill($("sq1"),s.blocks,s.used,0);fill($("sq2"),s.blocks,s.used,BS);
+    $("tMem").textContent=s.mem+" Blue = prompt tokens, green = generated tokens.";
+    var o=words.slice(0,Math.min(s.out,words.length)).join(" ").replace(" .",".");
+    $("tOut").innerHTML="";
+    var t=document.createElement("span");t.textContent=o||"";$("tOut").appendChild(t);
+    if(!o){var e=document.createElement("span");e.className="note";e.textContent="nothing yet";$("tOut").appendChild(e);}
+    if(s.stop){var st=document.createElement("span");st.className="stop";st.textContent="stop";$("tOut").appendChild(st);}
+    $("tCount").textContent="Step "+(i+1)+" of "+S.length;
+    $("tBack").disabled=(i===0);$("tNext").disabled=(i===S.length-1);
+  }
+  function play(on){
+    var b=$("tPlay");
+    if(on&&!timer){
+      if(i===S.length-1)i=0;
+      timer=setInterval(function(){if(i<S.length-1){i++;show();}else play(false);},1200);
+    }
+    if(!on&&timer){clearInterval(timer);timer=null;}
+    b.className=on?"on":"";b.setAttribute("aria-pressed",on?"true":"false");
+    if(on)show();
+  }
+  $("tNext").onclick=function(){play(false);if(i<S.length-1){i++;show();}};
+  $("tBack").onclick=function(){play(false);if(i>0){i--;show();}};
+  $("tPlay").onclick=function(){play(!timer);};
+  $("tReset").onclick=function(){play(false);i=0;show();};
+  $("tCopy").onclick=function(){
+    var txt=$("curl").textContent,b=$("tCopy");
+    function done(m){b.textContent=m;setTimeout(function(){b.textContent="Copy command";},1500);}
+    try{navigator.clipboard.writeText(txt).then(function(){done("Copied");},function(){sel();});}catch(e){sel();}
+    function sel(){try{var r=document.createRange();r.selectNodeContents($("curl"));var g=getSelection();g.removeAllRanges();g.addRange(r);done("Selected, press copy");}catch(e){done("Select the text");}}
+  };
+  show();
+})();
+</script>
+
+<script>
+/* Course frame: report this page's height and follow the course theme. */
+(function(){
+  if(parent===window)return;
+  function send(){parent.postMessage({lab:1,height:Math.ceil(document.body.getBoundingClientRect().height)+4},"*");}
+  new ResizeObserver(send).observe(document.body);addEventListener("load",send);
+  addEventListener("message",function(e){if(e.source!==parent||!e.data||!("labTheme" in e.data))return;
+    if(e.data.labTheme)document.documentElement.dataset.theme=e.data.labTheme;else delete document.documentElement.dataset.theme;});
+})();
+</script>
+</body></html>

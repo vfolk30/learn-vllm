@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LLM gateway router</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#fff;--fg:#1f1f1e;--mute:#5f5e5a;--line:#dcdad2;--line2:#b9b6ac;--surf:#f6f5f1;--acc-bg:#e6f1fb;--acc-fg:#0c447c;--acc-line:#378add;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1c1b;--fg:#ececea;--mute:#a8a69f;--line:#3a3a38;--line2:#5a5955;--surf:#262625;--acc-bg:#0c447c;--acc-fg:#b5d4f4;--acc-line:#85b7eb;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1c1c1b;--fg:#ececea;--mute:#a8a69f;--line:#3a3a38;--line2:#5a5955;--surf:#262625;--acc-bg:#0c447c;--acc-fg:#b5d4f4;--acc-line:#85b7eb;color-scheme:dark}
+.r-gray{--f:#efefef;--s:#5e5e5e;--t:#444;--u:#5e5e5e}
+.r-teal{--f:#e1f5ee;--s:#0f6e56;--t:#085041;--u:#0f6e56}
+.r-green{--f:#eaf3de;--s:#3b6d11;--t:#27500a;--u:#3b6d11}
+.r-red{--f:#fcebeb;--s:#a32d2d;--t:#791f1f;--u:#a32d2d}
+.r-amber{--f:#faeeda;--s:#854f0b;--t:#633806;--u:#854f0b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .r-gray{--f:#444;--s:#b3b3b3;--t:#d1d1d1;--u:#b3b3b3}
+:root:not([data-theme="light"]) .r-teal{--f:#085041;--s:#5dcaa5;--t:#9fe1cb;--u:#5dcaa5}
+:root:not([data-theme="light"]) .r-green{--f:#27500a;--s:#97c459;--t:#c0dd97;--u:#97c459}
+:root:not([data-theme="light"]) .r-red{--f:#791f1f;--s:#f09595;--t:#f7c1c1;--u:#f09595}
+:root:not([data-theme="light"]) .r-amber{--f:#633806;--s:#ef9f27;--t:#fac775;--u:#ef9f27}}
+:root[data-theme="dark"] .r-gray{--f:#444;--s:#b3b3b3;--t:#d1d1d1;--u:#b3b3b3}
+:root[data-theme="dark"] .r-teal{--f:#085041;--s:#5dcaa5;--t:#9fe1cb;--u:#5dcaa5}
+:root[data-theme="dark"] .r-green{--f:#27500a;--s:#97c459;--t:#c0dd97;--u:#97c459}
+:root[data-theme="dark"] .r-red{--f:#791f1f;--s:#f09595;--t:#f7c1c1;--u:#f09595}
+:root[data-theme="dark"] .r-amber{--f:#633806;--s:#ef9f27;--t:#fac775;--u:#ef9f27}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px}
+main{max-width:760px;margin:0 auto}
+h1{font-size:22px;font-weight:500;margin:0 0 4px;text-wrap:balance}
+.lede{color:var(--mute);font-size:15px;margin:0 0 16px}
+.pill{padding:6px 12px;border:0.5px solid var(--line2);border-radius:8px;background:var(--surf);color:var(--fg);font:inherit;font-size:13px;cursor:pointer}
+.pill[aria-pressed="true"]{background:var(--acc-bg);border-color:var(--acc-line);color:var(--acc-fg)}
+svg{width:100%;height:auto;display:block}
+.t,.ts,.th{font-family:inherit;fill:var(--fg)}
+.t{font-size:14px}.th{font-size:14px;font-weight:500}.ts{font-size:12px;fill:var(--mute)}
+.node rect{fill:var(--f);stroke:var(--s);stroke-width:.5}
+.node .th{fill:var(--t)}.node .ts{fill:var(--u)}
+.box{fill:var(--surf);stroke:var(--line2);stroke-width:.5}
+.fl{fill:none;stroke-width:2.2;stroke-linejoin:round}
+@keyframes dash{to{stroke-dashoffset:-12}}
+.fl.go{stroke-dasharray:6 6;animation:dash 1s linear infinite}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.tg{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);cursor:pointer}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:10px}
+</style>
+<link rel="stylesheet" href="lab.css">
+</head>
+<body>
+<main>
+<h1>LLM gateway router</h1>
+<p class="lede">One gateway inside your network decides where each request runs. Pick a workload, break a backend, or raise the on-prem load.</p>
+<div id="btns" style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px"></div>
+<svg id="pic" viewBox="0 0 680 372" role="img" aria-label="LLM gateway routing: a request passes four checks in the gateway, then goes to on-prem GPUs, rented cloud GPUs or a serverless API"><title>LLM gateway routing</title>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5"/></marker></defs>
+<path id="net" d="" fill="none" stroke="var(--line2)" stroke-width="1" stroke-dasharray="5 4"/>
+<text id="yn" class="ts" x="25" y="344">Your network</text>
+<text id="on" class="ts" x="510" y="104">Outside your network</text>
+<g id="rq" class="node r-gray"><rect x="20" y="160" width="100" height="62" rx="8"/><text class="th" x="70" y="180" text-anchor="middle" dominant-baseline="central">Request</text><text id="rq1" class="ts" x="70" y="198" text-anchor="middle" dominant-baseline="central"></text><text id="rq2" class="ts" x="70" y="213" text-anchor="middle" dominant-baseline="central"></text></g>
+<g id="gw"><g class="node r-teal"><rect x="150" y="50" width="170" height="270" rx="12"/><text class="th" x="235" y="72" text-anchor="middle" dominant-baseline="central">Gateway</text></g>
+<rect class="box" x="162" y="92" width="146" height="42" rx="6"/><text class="ts" x="235" y="106" text-anchor="middle" dominant-baseline="central">1 Key to data class</text><text id="s1" class="ts" x="235" y="122" text-anchor="middle" dominant-baseline="central"></text>
+<rect class="box" x="162" y="144" width="146" height="42" rx="6"/><text class="ts" x="235" y="158" text-anchor="middle" dominant-baseline="central">2 Allowed backends</text><text id="s2" class="ts" x="235" y="174" text-anchor="middle" dominant-baseline="central"></text>
+<rect class="box" x="162" y="196" width="146" height="42" rx="6"/><text class="ts" x="235" y="210" text-anchor="middle" dominant-baseline="central">3 Health check</text><text id="s3" class="ts" x="235" y="226" text-anchor="middle" dominant-baseline="central"></text>
+<rect class="box" x="162" y="248" width="146" height="58" rx="6"/><text class="ts" x="235" y="262" text-anchor="middle" dominant-baseline="central">4 Cost and load</text><text id="s4a" class="ts" x="235" y="279" text-anchor="middle" dominant-baseline="central"></text><text id="s4b" class="ts" x="235" y="294" text-anchor="middle" dominant-baseline="central"></text>
+</g>
+<g id="b_on" class="node r-gray"><rect x="345" y="60" width="120" height="60" rx="8"/><text class="th" x="405" y="80" text-anchor="middle" dominant-baseline="central">On-prem</text><text id="t_on" class="ts" x="405" y="100" text-anchor="middle" dominant-baseline="central"></text></g>
+<g id="b_cloud" class="node r-gray"><rect x="510" y="140" width="160" height="60" rx="8"/><text class="th" x="590" y="160" text-anchor="middle" dominant-baseline="central">Rented cloud GPUs</text><text id="t_cloud" class="ts" x="590" y="180" text-anchor="middle" dominant-baseline="central"></text></g>
+<g id="b_api" class="node r-gray"><rect x="510" y="260" width="160" height="60" rx="8"/><text class="th" x="590" y="280" text-anchor="middle" dominant-baseline="central">Serverless API</text><text id="t_api" class="ts" x="590" y="300" text-anchor="middle" dominant-baseline="central"></text></g>
+<line id="l_in" x1="120" y1="191" x2="148" y2="191" stroke="var(--mute)" stroke-width="1.5" marker-end="url(#arrow)"/>
+<polyline id="l_on" class="fl" points="320,100 345,90"/>
+<polyline id="l_cloud" class="fl" points="320,185 508,170"/>
+<polyline id="l_api" class="fl" points="320,280 508,290"/>
+</svg>
+<div style="display:flex;flex-wrap:wrap;gap:14px;margin:8px 0 4px">
+<label class="tg" for="d_on"><input type="checkbox" id="d_on"> On-prem down</label>
+<label class="tg" for="d_cloud"><input type="checkbox" id="d_cloud"> Cloud down</label>
+<label class="tg" for="d_api"><input type="checkbox" id="d_api"> API down</label>
+<label class="tg" for="contract"><input type="checkbox" id="contract"> API zero-retention contract approved</label>
+</div>
+<div style="display:flex;align-items:center;gap:12px;font-size:14px;color:var(--mute);margin:4px 0 10px">
+<label for="util" style="white-space:nowrap">On-prem load</label><input type="range" id="util" min="0" max="100" value="40" style="flex:1;min-width:0"><span id="ul" style="min-width:44px;text-align:right;color:var(--fg)"></span>
+</div>
+<div style="font-size:16px;font-weight:500;margin-bottom:4px" id="res"></div>
+<div id="why" style="font-size:14px;color:var(--mute);line-height:1.6"></div>
+<div class="legend">
+<span><b style="border-bottom:4px solid #639922;font-weight:500;color:var(--fg)">Green</b> chosen</span><span><b style="border-bottom:4px solid #878787;font-weight:500;color:var(--fg)">Gray</b> allowed, not used</span><span><b style="border-bottom:4px solid #e24b4a;font-weight:500;color:var(--fg)">Red</b> blocked by data class</span><span><b style="border-bottom:4px solid #ba7517;font-weight:500;color:var(--fg)">Amber</b> down</span>
+</div>
+<p class="legend" style="margin-top:14px">Rules shown are illustrative: the 70% on-prem threshold is a design choice to tune with a load test, and interactive overflow prefers the API, batch prefers rented capacity.</p>
+</main>
+<script>
+var R=[
+{l:'Restricted contract analysis',c:'restricted',m:'interactive',key:'legal-team'},
+{l:'Internal HR assistant',c:'internal',m:'interactive',key:'hr-team'},
+{l:'Public support chatbot',c:'public',m:'interactive',key:'web-bot'},
+{l:'Public nightly batch',c:'public',m:'batch',key:'report-job'}];
+var NAME={on:'On-prem',cloud:'Cloud',api:'API'};
+var cur=0,btns=document.getElementById('btns');
+R.forEach(function(r,i){var b=document.createElement('button');b.className='pill';b.textContent=r.l;b.setAttribute('aria-pressed','false');b.onclick=function(){cur=i;run()};btns.appendChild(b)});
+['d_on','d_cloud','d_api','contract','util'].forEach(function(id){document.getElementById(id).oninput=run;document.getElementById(id).onchange=run});
+function $(id){return document.getElementById(id)}
+function run(){
+Array.prototype.forEach.call(btns.children,function(b,k){b.setAttribute('aria-pressed',k===cur?'true':'false')});
+var r=R[cur],u=+$('util').value,con=$('contract').checked;$('ul').textContent=u+'%';
+var down={on:$('d_on').checked,cloud:$('d_cloud').checked,api:$('d_api').checked};
+var al={on:true,cloud:r.c!=='restricted',api:r.c==='public'||(r.c==='internal'&&con)};
+var av={};['on','cloud','api'].forEach(function(k){av[k]=al[k]&&!down[k]});
+var pick=null,s4a='',s4b='';
+if(r.c==='restricted'){
+ if(av.on){pick='on';s4a='Only one option';s4b=u>=95?'queue, reject if full':(u>=70?'busy, queue grows':'on-prem')}
+ else{s4a='No allowed backend';s4b='queue, then reject'}
+}else{
+ var order;
+ if(av.on&&u<70){pick='on';s4a='Load below 70%';s4b='on-prem is cheapest'}
+ else{order=r.m==='batch'?['cloud','api','on']:['api','cloud','on'];
+  for(var i=0;i<order.length;i++){if(av[order[i]]){pick=order[i];break}}
+  s4a=u>=70?'Load 70% or more':'On-prem unavailable';s4b=pick?('overflow to '+NAME[pick]):'nothing healthy'}
+}
+$('rq1').textContent=r.c;$('rq2').textContent=r.m;
+$('s1').textContent=r.key+': '+r.c;
+var as=[];['on','cloud','api'].forEach(function(k){if(al[k])as.push(NAME[k])});$('s2').textContent=as.join(', ');
+var hs=[];['on','cloud','api'].forEach(function(k){if(av[k])hs.push(NAME[k])});$('s3').textContent=hs.length?hs.join(', ')+' ok':'none healthy';
+$('s4a').textContent=s4a;$('s4b').textContent=s4b;
+var col={pick:'#639922',allow:'#878787',block:'#e24b4a',down:'#ba7517'};
+['on','cloud','api'].forEach(function(k){
+ var st=!al[k]?'block':(down[k]?'down':(pick===k?'pick':'allow'));
+ var cls={pick:'r-green',allow:'r-gray',block:'r-red',down:'r-amber'}[st];
+ $('b_'+k).setAttribute('class','node '+cls);
+ $('t_'+k).textContent={pick:'chosen',allow:'allowed',block:'blocked: data class',down:'down'}[st];
+ var l=$('l_'+k);l.setAttribute('stroke',col[st]);l.setAttribute('class','fl'+(st==='pick'?' go':''));
+ if(st==='block'||st==='down'){l.setAttribute('stroke-dasharray','3 5')}else if(st==='allow'){l.removeAttribute('stroke-dasharray')}
+ l.setAttribute('opacity',st==='allow'?'.6':'1');
+});
+var res,w;
+if(pick){res='Routed to '+{on:'on-prem H200',cloud:'rented cloud GPUs',api:'serverless API'}[pick];
+ if(r.c==='restricted'){w=u>=70?'Restricted data can only stay on-prem. The load is high, so requests queue; the fix is more on-prem capacity, not cloud.':'Restricted data can only run on-prem, and on-prem is healthy.'}
+ else if(pick==='on'){w='On-prem is allowed, healthy and below 70% load, so it is the cheapest choice.'}
+ else if(down.on){w='On-prem is down, so the gateway fails over to '+NAME[pick]+', which is inside the allowed set for this data class.'}
+ else{w='On-prem is at '+u+'% load, so the gateway overflows to '+NAME[pick]+'. '+(r.m==='batch'?'Batch can use cheap rented capacity.':'Interactive traffic needs capacity with no wait.')}
+}else{
+ res='No backend available: queue, then reject';
+ w=r.c==='restricted'?'On-prem is down and restricted data may not go to the cloud or an API. The gateway tries another on-prem replica, queues with a limit, then rejects with a clear error. It never fails over outside the allowed set.':'Every allowed backend is down. Queue with a time limit, then return an error.';
+}
+$('res').textContent=res;$('why').textContent=w+(r.c==='internal'&&!con?' The API is blocked for internal data until a zero-retention contract is approved.':'');
+}
+run();
+/* Phones: the request is on top, and the backends stand beside the gateway. */
+var mq=matchMedia('(max-width:640px)');
+function lay(){var p=mq.matches,A=function(id,o){for(var k in o)$(id).setAttribute(k,o[k])},T=function(id,t){A(id,{transform:p?t:''})};
+A('pic',{viewBox:p?'0 0 370 390':'0 0 680 372'});
+A('net',{d:p?'M2 2H368V190H196V386H2Z':'M26 14H474Q490 14 490 30V338Q490 354 474 354H26Q10 354 10 338V30Q10 14 26 14Z'});
+A('yn',p?{x:200,y:40}:{x:25,y:344});A('on',p?{x:212,y:214}:{x:510,y:104});
+T('rq','translate(25,-150)');T('gw','translate(-140,50)');T('b_on','translate(-119,50)');T('b_cloud','translate(-304,90)');T('b_api','translate(-304,55)');
+['b_cloud','b_api'].forEach(function(id){var r=$(id).querySelector('rect');r.setAttribute('x',p?516:510);r.setAttribute('width',p?148:160)});
+A('l_in',p?{x1:95,y1:72,x2:95,y2:98}:{x1:120,y1:191,x2:148,y2:191});
+A('l_on',{points:p?'180,145 226,140':'320,100 345,90'});A('l_cloud',{points:p?'180,252 212,260':'320,185 508,170'});A('l_api',{points:p?'180,330 212,345':'320,280 508,290'})}
+mq.addEventListener('change',lay);lay();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script>
+/* Course frame: report this page's height and follow the course theme. */
+(function(){
+  if(parent===window)return;
+  function send(){parent.postMessage({lab:1,height:Math.ceil(document.body.getBoundingClientRect().height)+4},"*");}
+  new ResizeObserver(send).observe(document.body);addEventListener("load",send);
+  addEventListener("message",function(e){if(e.source!==parent||!e.data||!("labTheme" in e.data))return;
+    if(e.data.labTheme)document.documentElement.dataset.theme=e.data.labTheme;else delete document.documentElement.dataset.theme;});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+/* The common look of all labs. It loads after each lab's own styles and matches course.css. */
+:root:root:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0c1a18);--card:light-dark(#fff,#122420);--panel:var(--card);--surf:light-dark(#eef4e4,#1a312c);--soft:var(--surf);
+--fg:light-dark(#12211f,#e8f0ec);--ink:var(--fg);--muted:light-dark(#4d5f5b,#a3b6b0);--mute:var(--muted);--mut:var(--muted);
+--line:light-dark(#cbd6d2,#2d423d);--line2:light-dark(#9fb1ab,#4a625c);
+--accent:light-dark(#00594d,#bfe58a);--accent-ink:light-dark(#fff,#0c1a18);--pipe:var(--accent);
+--acc-bg:light-dark(#e1efe6,#1f3a33);--accbg:var(--acc-bg);--acc-fg:var(--accent);--acc-line:var(--accent);
+--idle:light-dark(#55656f,#9bacb4);--idle-bg:light-dark(#eef2f0,#1a2b27);--ptok:light-dark(#1f5fbf,#6ea8ff);
+--sans:Inter,system-ui,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace}
+:root:root:root[data-theme=light]{color-scheme:light}:root:root:root[data-theme=dark]{color-scheme:dark}
+html body{font-family:var(--sans);font-size:15px;line-height:1.55;padding-block:20px 32px}
+html body h1,html body h2,html body h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;letter-spacing:0}
+html body h1{font-size:26px;font-weight:600;line-height:1.15}
+html body .prompt{font-family:var(--sans)}
+html body :is(.btn,button.b,.pill,.tab,.stg,.tabs a,.tabs button,.sim .ctl button,.copyrow button){min-height:40px;border-radius:6px;font-size:14px;font-weight:500;padding:6px 14px}
+html body .tabs a{display:inline-flex;align-items:center}
+html body .tabs{flex-wrap:wrap}
+html body :is(.btn,.pill,.tab)[aria-pressed=true],html body .tab[aria-selected=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+html body :is(select,input[type=number]){min-height:40px;border-radius:6px}
+html body input[type=range]{accent-color:var(--accent);min-height:28px}
+html body :focus-visible{outline:3px solid #ff6f59;outline-offset:2px}
+details.more{border-top:1px solid var(--line);margin-top:20px}
+details.more>summary{cursor:pointer;padding:12px 0;font-weight:600;min-height:44px}
+.phone{display:none!important}
+@media(max-width:640px){.wide{display:none!important}.phone{display:block!important}html body .scroll svg.phone{min-width:0;max-width:430px;margin:0 auto}html body h1{font-size:23px}}

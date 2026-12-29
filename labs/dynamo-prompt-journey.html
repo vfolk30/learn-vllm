@@ -1,0 +1,342 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Dynamo Prompt Journey</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#f7f6f2; --fg:#1d2327; --muted:#5d676d; --line:#aab3b8; --card:#ffffff; --soft:#ecebe4;
+  --accent:#1f5fbf; --warn:#c2410c; --ok:#17794a; --acc-bg:#e3ecfa; --ok-bg:#dcf1e6; --warn-bg:#fbe6da;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#14181b; --fg:#e6e9eb; --muted:#9aa5ab; --line:#4a555b; --card:#1d2328; --soft:#242b30;
+    --accent:#6ea8ff; --warn:#ff9558; --ok:#5ed39a; --acc-bg:#1d3556; --ok-bg:#1c4430; --warn-bg:#4a2c1a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14181b; --fg:#e6e9eb; --muted:#9aa5ab; --line:#4a555b; --card:#1d2328; --soft:#242b30;
+  --accent:#6ea8ff; --warn:#ff9558; --ok:#5ed39a; --acc-bg:#1d3556; --ok-bg:#1c4430; --warn-bg:#4a2c1a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,sans-serif;
+  padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1000px;margin:0 auto}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;text-wrap:balance;margin:0}
+h1{font-size:30px;line-height:1.15}
+h2.sec{font-size:21px;margin:36px 0 8px}
+.lead{color:var(--muted);max-width:72ch;margin:8px 0 16px}
+.prompt{display:inline-block;background:var(--card);border:1.5px solid var(--accent);border-radius:10px;padding:7px 14px;font:600 16px "Space Grotesk",Inter,sans-serif;margin:0 8px 10px 0}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tab{border:1.5px solid var(--line);border-radius:999px;padding:4px 14px;font:inherit;font-size:13px;background:var(--bg);color:var(--muted);cursor:pointer}
+.tab.on{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+button.b{font:inherit;font-weight:500;color:var(--fg);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.b:hover:not(:disabled){border-color:var(--accent)}
+button.b:disabled{opacity:.45;cursor:default}
+button.b.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.cnt{color:var(--muted);font-size:13px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:12px}
+.scroll svg{display:block;min-width:820px;width:100%;height:auto}
+svg text{fill:currentColor;font:12px Inter,system-ui,sans-serif}
+svg .b{font-weight:600}
+svg .m{fill:var(--muted)}
+svg .nd{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+svg .nd.on{stroke:var(--accent);stroke-width:3;fill:var(--acc-bg)}
+svg .ed{stroke:var(--line);stroke-width:1.4;fill:none}
+svg .ed.on{stroke:var(--accent);stroke-width:3}
+svg .ed.dot{stroke-dasharray:4 4}
+svg .ed.faint{opacity:.45}
+svg .mk{fill:var(--line)}
+svg .mkA{fill:var(--accent)}
+svg .tag{font-size:11px;fill:var(--muted)}@media(max-width:640px){svg .tag{font-size:12px}}
+.now{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:8px;padding:12px 16px;margin-bottom:12px}
+.now h2{font-size:19px;margin-bottom:4px}
+.now p{margin:0;max-width:80ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:12px}
+.pan{background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.pan h3{margin:0 0 6px;font:700 15px "Space Grotesk",Inter,sans-serif}
+.box{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;font-size:13.5px;overflow-wrap:anywhere}
+.lab{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin:8px 0 3px;font-weight:600}
+.toks{display:flex;flex-wrap:wrap;gap:4px}
+.t{font:12px ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:5px;padding:1px 6px;background:var(--card)}
+.t.hit{background:var(--ok-bg);border-color:var(--ok)}
+.t.new{border-color:var(--ptok)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+tr.pick td{background:var(--ok-bg);font-weight:600}
+.kvl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13.5px}
+.kvl b{font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.fact{background:var(--soft);border-radius:8px;padding:8px 10px}
+.fact b{display:block;font:700 20px "Space Grotesk",Inter,sans-serif}
+.fact span{color:var(--muted);font-size:12px}
+.tw{overflow-x:auto}
+.note{color:var(--muted);font-size:13.5px;max-width:84ch;margin-top:12px}
+.say{border-left:4px solid var(--accent);background:var(--card);padding:12px 16px;border-radius:0 8px 8px 0;max-width:80ch}
+</style>
+<link rel="stylesheet" href="lab.css">
+
+<div class="wrap">
+<h1>The journey of one prompt through NVIDIA Dynamo</h1>
+<p class="lead">The same question as in the vLLM journey, now through Dynamo, which sits above the inference engines. A router chooses workers, prefill and decode run on different GPUs, and the KV cache travels between them. A second question in the same chat shows what the router's cache awareness buys you.</p>
+<div class="prompt">1. What is the capital of India?</div><div class="prompt">2. And what about the Taj Mahal?</div>
+
+<div class="tabs" id="tabs"></div>
+<div class="ctl">
+  <button class="b" id="back">Back</button>
+  <button class="b" id="next">Next</button>
+  <button class="b" id="play" aria-pressed="false">Play</button>
+  <button class="b" id="reset">Reset</button>
+  <span class="cnt" id="cnt"></span>
+</div>
+
+<div class="scroll">
+<svg class="wide" viewBox="0 0 920 410" role="img" aria-label="Request path in Dynamo: client, frontend, KV-aware router, prefill workers, GPU to GPU KV transfer with NIXL, decode workers, and the stream back through the frontend. A planner scales the workers.">
+<defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="mk"/></marker>
+<marker id="arrA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="mkA"/></marker>
+</defs>
+
+<!-- edges first -->
+<line id="e-cf" class="ed" x1="110" y1="172" x2="138" y2="172" marker-end="url(#arr)"/>
+<line id="e-fr" class="ed" x1="260" y1="186" x2="298" y2="186" marker-end="url(#arr)"/>
+<line id="e-rp1" class="ed" x1="420" y1="172" x2="468" y2="100" marker-end="url(#arr)"/>
+<line id="e-rp2" class="ed" x1="420" y1="200" x2="468" y2="272" marker-end="url(#arr)"/>
+<line id="e-p1d1" class="ed faint" x1="600" y1="86" x2="698" y2="86" marker-end="url(#arr)"/>
+<line id="e-p1d2" class="ed faint" x1="600" y1="108" x2="698" y2="266" marker-end="url(#arr)"/>
+<line id="e-p2d1" class="ed faint" x1="600" y1="264" x2="698" y2="108" marker-end="url(#arr)"/>
+<line id="e-p2d2" class="ed faint" x1="600" y1="286" x2="698" y2="286" marker-end="url(#arr)"/>
+<path id="e-rd1" class="ed dot" d="M360 160 C360 24 765 24 765 58" marker-end="url(#arr)"/>
+<path id="e-rd2" class="ed dot" d="M380 212 L380 380 L765 380 L765 316" marker-end="url(#arr)"/>
+<path id="e-ret" class="ed" d="M830 92 L884 92 L884 346 L200 346 L200 214" marker-end="url(#arr)"/>
+<path id="e-ret2" class="ed" d="M830 282 L884 282"/>
+<line id="e-fc" class="ed" x1="138" y1="198" x2="110" y2="198" marker-end="url(#arr)"/>
+<line id="e-pl" class="ed dot" x1="440" y1="44" x2="500" y2="58"/>
+
+<!-- nodes -->
+<rect id="n-client" class="nd" x="20" y="160" width="90" height="52" rx="8"/>
+<text class="b" x="65" y="183" text-anchor="middle">Client</text><text class="tag" x="65" y="199" text-anchor="middle">your app</text>
+
+<rect id="n-front" class="nd" x="140" y="160" width="120" height="52" rx="8"/>
+<text class="b" x="200" y="181" text-anchor="middle">Frontend</text><text class="tag" x="200" y="197" text-anchor="middle">tokenise, stream</text>
+
+<rect id="n-router" class="nd" x="300" y="160" width="120" height="52" rx="8"/>
+<text class="b" x="360" y="181" text-anchor="middle">KV-aware router</text><text class="tag" x="360" y="197" text-anchor="middle">cache + load</text>
+
+<rect id="n-p1" class="nd" x="470" y="60" width="130" height="64" rx="8"/>
+<text class="b" x="535" y="80" text-anchor="middle">Prefill worker 1</text><text class="tag" x="535" y="96" text-anchor="middle">GPU, compute-bound</text><text class="m" id="t-p1" x="535" y="114" text-anchor="middle"></text>
+<rect id="n-p2" class="nd" x="470" y="250" width="130" height="64" rx="8"/>
+<text class="b" x="535" y="270" text-anchor="middle">Prefill worker 2</text><text class="tag" x="535" y="286" text-anchor="middle">GPU, compute-bound</text><text class="m" id="t-p2" x="535" y="304" text-anchor="middle"></text>
+
+<rect id="n-d1" class="nd" x="700" y="60" width="130" height="64" rx="8"/>
+<text class="b" x="765" y="80" text-anchor="middle">Decode worker 1</text><text class="tag" x="765" y="96" text-anchor="middle">GPU, memory-bound</text><text class="m" id="t-d1" x="765" y="114" text-anchor="middle"></text>
+<rect id="n-d2" class="nd" x="700" y="250" width="130" height="64" rx="8"/>
+<text class="b" x="765" y="270" text-anchor="middle">Decode worker 2</text><text class="tag" x="765" y="286" text-anchor="middle">GPU, memory-bound</text><text class="m" id="t-d2" x="765" y="304" text-anchor="middle"></text>
+
+<rect id="n-planner" class="nd" x="300" y="24" width="140" height="40" rx="8"/>
+<text class="b" x="370" y="42" text-anchor="middle">Planner</text><text class="tag" x="370" y="57" text-anchor="middle">adds or removes workers</text>
+
+<text class="tag" x="650" y="76" text-anchor="middle">NIXL</text>
+<text class="tag" x="650" y="212" text-anchor="middle">GPU to GPU</text><text class="tag" x="650" y="226" text-anchor="middle">KV transfer</text>
+<text class="tag" x="540" y="364" text-anchor="middle">tokens stream back, detokenised by the frontend</text>
+<text class="tag" x="600" y="402" text-anchor="middle">router picks the decode worker</text>
+</svg>
+<svg class="phone" viewBox="0 0 380 564" role="img" aria-label="Request path in Dynamo: client, frontend, KV-aware router, prefill workers, GPU to GPU KV transfer with NIXL, decode workers, and the stream back through the frontend. A planner scales the workers.">
+<defs><marker id="arr-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="mk"/></marker><marker id="arrA-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="mkA"/></marker></defs>
+<path id="e-cf-m" class="ed" d="M165 54V90" marker-end="url(#arr-m)"/>
+<path id="e-fc-m" class="ed" d="M195 92V56" marker-end="url(#arr-m)"/>
+<path id="e-fr-m" class="ed" d="M180 138V178" marker-end="url(#arr-m)"/>
+<path id="e-rp1-m" class="ed" d="M165 228L128 288" marker-end="url(#arr-m)"/>
+<path id="e-rp2-m" class="ed" d="M195 228L262 288" marker-end="url(#arr-m)"/>
+<path id="e-p1d1-m" class="ed faint" d="M85 352L85 446" marker-end="url(#arr-m)"/>
+<path id="e-p1d2-m" class="ed faint" d="M110 352L250 446" marker-end="url(#arr-m)"/>
+<path id="e-p2d1-m" class="ed faint" d="M250 352L110 446" marker-end="url(#arr-m)"/>
+<path id="e-p2d2-m" class="ed faint" d="M275 352L275 446" marker-end="url(#arr-m)"/>
+<path id="e-rd1-m" class="ed dot" d="M105 204H8V480H18" marker-end="url(#arr-m)"/>
+<path id="e-rd2-m" class="ed dot" d="M255 204H356V480H342" marker-end="url(#arr-m)"/>
+<path id="e-ret-m" class="ed" d="M85 510V538H374V115H257" marker-end="url(#arr-m)"/>
+<path id="e-ret2-m" class="ed" d="M275 510V538"/>
+<path id="e-pl-m" class="ed dot" d="M66 268V288"/>
+<rect id="n-client-m" class="nd" x="130" y="10" width="100" height="44" rx="8"/><text class="b" x="180.0" y="30.0" text-anchor="middle">Client</text><text class="tag" x="180.0" y="45.0" text-anchor="middle">your app</text>
+<rect id="n-front-m" class="nd" x="105" y="92" width="150" height="46" rx="8"/><text class="b" x="180.0" y="113.0" text-anchor="middle">Frontend</text><text class="tag" x="180.0" y="128.0" text-anchor="middle">tokenise, stream</text>
+<rect id="n-router-m" class="nd" x="105" y="180" width="150" height="48" rx="8"/><text class="b" x="180.0" y="202.0" text-anchor="middle">KV-aware router</text><text class="tag" x="180.0" y="217.0" text-anchor="middle">cache + load</text>
+<rect id="n-planner-m" class="nd" x="16" y="232" width="104" height="38" rx="8"/><text class="b" x="68.0" y="249.0" text-anchor="middle">Planner</text><text class="tag" x="68.0" y="264.0" text-anchor="middle">scales workers</text>
+<rect id="n-p1-m" class="nd" x="20" y="290" width="130" height="62" rx="8"/><text class="b" x="85" y="309" text-anchor="middle">Prefill worker 1</text><text class="tag" x="85" y="325" text-anchor="middle">compute-bound</text><text class="m" id="t-p1-m" x="85" y="343" text-anchor="middle"></text>
+<rect id="n-p2-m" class="nd" x="210" y="290" width="130" height="62" rx="8"/><text class="b" x="275" y="309" text-anchor="middle">Prefill worker 2</text><text class="tag" x="275" y="325" text-anchor="middle">compute-bound</text><text class="m" id="t-p2-m" x="275" y="343" text-anchor="middle"></text>
+<rect id="n-d1-m" class="nd" x="20" y="448" width="130" height="62" rx="8"/><text class="b" x="85" y="467" text-anchor="middle">Decode worker 1</text><text class="tag" x="85" y="483" text-anchor="middle">memory-bound</text><text class="m" id="t-d1-m" x="85" y="501" text-anchor="middle"></text>
+<rect id="n-d2-m" class="nd" x="210" y="448" width="130" height="62" rx="8"/><text class="b" x="275" y="467" text-anchor="middle">Decode worker 2</text><text class="tag" x="275" y="483" text-anchor="middle">memory-bound</text><text class="m" id="t-d2-m" x="275" y="501" text-anchor="middle"></text>
+<text class="tag" x="180" y="376" text-anchor="middle">NIXL</text><text class="tag" x="190" y="555" text-anchor="middle">tokens stream back to the frontend</text>
+</svg>
+</div>
+
+<div class="now"><h2 id="title"></h2><p id="text"></p></div>
+
+<div class="facts">
+  <div class="fact"><b id="fComp">0</b><span>prompt tokens computed in prefill</span></div>
+  <div class="fact"><b id="fReuse">0</b><span>prompt tokens reused from cache</span></div>
+  <div class="fact"><b id="fOut">0</b><span>answer tokens streamed</span></div>
+</div>
+
+<div class="grid">
+  <div class="pan"><h3>Frontend: what the text looks like</h3>
+    <div class="lab" id="f1l"></div><div class="box" id="f1"></div>
+    <div class="lab" id="f2l"></div><div class="box" id="f2"></div>
+  </div>
+  <div class="pan"><h3>Router decision</h3>
+    <div class="box" id="rt"></div>
+  </div>
+  <div class="pan"><h3>KV cache on each worker</h3>
+    <div class="kvl" id="kvl"></div>
+  </div>
+</div>
+
+<h2 class="sec">Same request: vLLM alone against Dynamo</h2>
+<div class="tw"><table>
+<thead><tr><th>Question</th><th>vLLM alone</th><th>With Dynamo</th></tr></thead>
+<tbody>
+<tr><td>Who tokenises and streams?</td><td>The API server of that one engine</td><td>The frontend, in front of many workers</td></tr>
+<tr><td>Who picks the engine?</td><td>Nobody: one engine, or a plain load balancer</td><td>The router, using cache overlap and load</td></tr>
+<tr><td>Where do prefill and decode run?</td><td>On the same GPU, taking turns</td><td>On different workers, each scaled on its own</td></tr>
+<tr><td>How does the KV cache move?</td><td>It does not: it stays in the engine</td><td>Over NIXL, GPU to GPU, from prefill to decode</td></tr>
+<tr><td>Reusing an earlier prompt</td><td>Prefix cache, but only in the engine that holds it</td><td>The router sends the request to the worker that holds it</td></tr>
+<tr><td>Who adds capacity?</td><td>You, by hand</td><td>The planner, from load and latency targets</td></tr>
+<tr><td>Worth it on one GPU?</td><td>Yes</td><td>No: nothing to route between or to split</td></tr>
+</tbody></table></div>
+
+<h2 class="sec">Explain it in one paragraph</h2>
+<p class="say">A request enters the Dynamo frontend, which applies the template and tokenises it. The router picks a prefill worker, preferring the one that already holds the most matching KV cache, weighed against its load. The prefill worker computes the prompt's KV cache once, and the KV blocks move over NIXL, GPU to GPU, to a decode worker chosen separately. The decode worker generates the tokens, and the frontend detokenises and streams them. A planner scales the two pools, and a KV block manager can offload cold blocks. vLLM is one of the engines it orchestrates.</p>
+
+<p class="note">From NVIDIA's Dynamo architecture documentation: the frontend, the KV-aware router, separate prefill and decode workers, NIXL transfer, the planner and the KV block manager. Illustrations, not measurements: the worker numbers, the loads and costs in the router table (a simplified formula, tokens still to compute plus queued work), the length of the follow-up prompt (about 37 tokens), and which worker is picked. Only whole 16-token blocks can be reused from the cache, which is why the follow-up reuses exactly one block here. This page is based on the documentation, not on a Dynamo test run.</p>
+</div>
+
+<script>
+(function(){
+  var NL="\\n";
+  var P1=["<s>","<|im_start|>","user",NL,"What","is","the","capital","of","India","?","<|im_end|>",NL,"<|im_start|>","assistant",NL];
+  var ANS=["The"," capital"," of"," India"," is"," New"," Delhi","."];
+  var ANS2=["The"," Taj"," Mahal"," is"," in"," Agra",","," India","."];
+  function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+  function vis(p){return p.replace(/^ /,"␣");}
+  function chips(a,cls){return '<div class="toks">'+a.map(function(p,n){return '<span class="t'+(cls&&cls(n)?" "+cls(n):"")+'">'+esc(vis(p))+'</span>';}).join("")+'</div>';}
+  function tbl(head,rows,pick){
+    var h='<table><thead><tr>'+head.map(function(x){return '<th>'+x+'</th>';}).join("")+'</tr></thead><tbody>';
+    rows.forEach(function(r,n){h+='<tr'+(n===pick?' class="pick"':'')+'>'+r.map(function(c){return '<td>'+c+'</td>';}).join("")+'</tr>';});
+    return h+'</tbody></table><div style="color:var(--muted);font-size:12px;margin-top:6px">Illustrative numbers. Cost = tokens still to compute + queued work.</div>';
+  }
+  var EMPTY={p1:"empty",p2:"empty",d1:"empty",d2:"empty"};
+  var PRE_H=["Worker","Cache match","Queue","Cost"];
+  var S=[
+   // ----- request 1
+   {tab:0,t:"1. The request reaches the Dynamo frontend",x:"The client sends the question as an HTTP request in the OpenAI-compatible format. The frontend is the single entry point: it validates the request and prepares it. The GPUs have not been touched.",
+    on:["n-client","n-front","e-cf"],f:["Received","What is the capital of India?","Next","preprocess: template, tokenise"],rt:null,st:EMPTY,comp:0,reuse:0,out:0},
+   {tab:0,t:"2. Preprocess: template and tokenise",x:"The frontend applies the chat template and turns the text into tokens: 16 in total in this example. Doing this once, in front, means every worker receives ready-made token lists.",
+    on:["n-front"],f:["Tokens (illustrative pieces, real total of 16)",chips(P1),"Sent to","the router"],rt:null,st:EMPTY,comp:0,reuse:0,out:0},
+   {tab:0,t:"3. The router chooses a prefill worker",x:"The router asks: which prefill worker can handle this at the lowest projected cost? It combines how much of the prompt a worker already has cached with how busy it is. This is the first question in a new chat, so no worker holds any of it, and load decides.",
+    on:["n-router","e-fr","e-rp1"],f:["Tokens",chips(P1),"",""],
+    rt:tbl(PRE_H,[["Prefill 1","0 of 16","0","16"],["Prefill 2","0 of 16","5","21"]],0),st:EMPTY,comp:0,reuse:0,out:0},
+   {tab:0,t:"4. Prefill on worker 1",x:"Prefill worker 1 runs all 16 prompt tokens through the model in one pass, which is compute-bound, and builds the prompt's KV cache in its own GPU memory. It returns the first token and transfer information that tells the decode side where to fetch the cache.",
+    on:["n-p1"],f:["Tokens in",chips(P1),"",""],rt:null,
+    st:{p1:"block A: the 16 prompt tokens",p2:"empty",d1:"empty",d2:"empty"},comp:16,reuse:0,out:0},
+   {tab:0,t:"5. The router chooses a decode worker",x:"The router injects the prefill result into a decode request and picks a decode worker, separately from the prefill choice, here by load. Decode workers are tuned for memory-bound token generation.",
+    on:["n-router","e-rd1","n-d1"],f:["","","",""],
+    rt:tbl(["Worker","Active","Free KV","Pick"],[["Decode 1","2","high","chosen"],["Decode 2","5","medium","-"]],0),
+    st:{p1:"block A: the 16 prompt tokens",p2:"empty",d1:"empty",d2:"empty"},comp:16,reuse:0,out:0},
+   {tab:0,t:"6. The KV cache moves GPU to GPU over NIXL",x:"Decode worker 1 coordinates with prefill worker 1, and the KV blocks are copied directly between the GPUs over NIXL, a fast transfer layer, without going back through the CPU path of the frontend. This transfer is the price of separating the two phases.",
+    on:["e-p1d1","n-p1","n-d1"],f:["","","",""],rt:null,
+    st:{p1:"block A: the 16 prompt tokens",p2:"empty",d1:"copy of block A, received over NIXL",d2:"empty"},comp:16,reuse:0,out:0},
+   {tab:0,t:"7. Decode: tokens are generated and streamed",x:"Decode worker 1 generates one token per step, reading all the weights each time, which is memory-bound. Each token goes back to the frontend, which detokenises it and streams it to the client: \"The\", \" capital\", \" of\", \" India\", \" is\", \" New\", \" Delhi\", \".\", then the end-of-sequence token.",
+    on:["n-d1","e-ret","n-front","e-fc","n-client"],f:["Token to text (detokenise)",chips(ANS,function(n){return "new";}),"Streamed to the client","The capital of India is New Delhi."],rt:null,
+    st:{p1:"block A: the 16 prompt tokens",p2:"empty",d1:"block A copy + new blocks for 9 generated tokens",d2:"empty"},comp:16,reuse:0,out:8},
+   {tab:0,t:"8. Finish: the decode blocks are freed, the prompt block stays",x:"The decode worker frees its blocks. Prefill worker 1 keeps the prompt's block in its prefix cache and reports it to the router through KV events, so the router knows who holds what. That is what makes the next question cheaper.",
+    on:["n-d1","n-p1","n-router"],f:["Usage","16 prompt tokens, 9 generated","",""],rt:null,
+    st:{p1:"block A kept in the prefix cache, reported to the router",p2:"empty",d1:"freed",d2:"empty"},comp:16,reuse:0,out:8},
+   // ----- request 2
+   {tab:1,t:"9. A follow-up in the same chat",x:"The user asks \"And what about the Taj Mahal?\". The chat history is part of the prompt, so the frontend sends the earlier question, the earlier answer and the new question: about 37 tokens in this illustration. The first 16 tokens are exactly the first prompt.",
+    on:["n-client","n-front","e-cf"],f:["Prompt tokens (about 37, illustrative)",'<div class="toks">'+P1.map(function(p){return '<span class="t hit">'+esc(vis(p))+'</span>';}).join("")+'<span class="t new">earlier answer + new question: about 21 more tokens</span></div>',"Green","the same 16 tokens as in question 1"],rt:null,
+    st:{p1:"block A kept in the prefix cache",p2:"empty",d1:"freed",d2:"empty"},comp:0,reuse:0,out:0},
+   {tab:1,t:"10. The router sees the cache and picks worker 1",x:"Now the router's cache awareness pays off. Prefill worker 1 already holds the first full block of this prompt, so choosing it saves 16 tokens of work. Worker 2 holds nothing. Only whole 16-token blocks can match, so the partly filled block of the old answer does not count.",
+    on:["n-router","e-fr","e-rp1"],f:["","","",""],
+    rt:tbl(PRE_H,[["Prefill 1","16 of 37","8","21 + 8 = 29"],["Prefill 2","0 of 37","5","37 + 5 = 42"]],0),
+    st:{p1:"block A kept in the prefix cache",p2:"empty",d1:"freed",d2:"empty"},comp:0,reuse:16,out:0},
+   {tab:1,t:"11. Prefill computes only the new part",x:"Prefill worker 1 reuses block A from its cache and runs only the other 21 tokens through the model. Less prefill work means a lower time to first token. Without cache-aware routing, the request could have landed on worker 2, which would have recomputed all 37 tokens.",
+    on:["n-p1"],f:["Prompt",'<div class="toks">'+P1.map(function(p){return '<span class="t hit">'+esc(vis(p))+'</span>';}).join("")+'<span class="t new">21 new tokens computed</span></div>',"Reused / computed","16 reused, 21 computed"],rt:null,
+    st:{p1:"block A reused, plus new blocks for 21 tokens",p2:"empty",d1:"freed",d2:"empty"},comp:21,reuse:16,out:0},
+   {tab:1,t:"12. A different decode worker, chosen by load",x:"The router picks the decode worker separately. This time decode worker 2 is less busy, so the KV cache is transferred to it over NIXL, all 37 tokens of it. Prefill and decode pools are chosen and scaled independently.",
+    on:["n-router","e-rd2","e-p1d2","n-p1","n-d2"],f:["","","",""],
+    rt:tbl(["Worker","Active","Free KV","Pick"],[["Decode 1","6","low","-"],["Decode 2","1","high","chosen"]],1),
+    st:{p1:"block A reused, plus new blocks for 21 tokens",p2:"empty",d1:"freed",d2:"copy of the 37-token KV, received over NIXL"},comp:21,reuse:16,out:0},
+   {tab:1,t:"13. Decode and stream the second answer",x:"Decode worker 2 generates the answer token by token and the frontend streams it: \"The Taj Mahal is in Agra, India.\" The user sees the first word sooner than in question 1, because less prefill was needed.",
+    on:["n-d2","e-ret2","e-ret","n-front","e-fc","n-client"],f:["Token to text (detokenise)",chips(ANS2,function(){return "new";}),"Streamed to the client","The Taj Mahal is in Agra, India."],rt:null,
+    st:{p1:"block A + the new blocks, kept in the prefix cache",p2:"empty",d1:"freed",d2:"37-token copy + new blocks for the answer"},comp:21,reuse:16,out:7},
+   {tab:1,t:"14. Finish: the second request leaves the pools",x:"Decode worker 2 frees its blocks. Prefill worker 1 now holds more of this conversation in its cache, so a third question in the same chat would be cheaper still. The router's table of who holds what is updated through KV events.",
+    on:["n-d2","n-p1","n-router"],f:["Usage","about 37 prompt tokens (16 reused), 8 generated","",""],rt:null,
+    st:{p1:"conversation blocks kept in the prefix cache",p2:"empty",d1:"freed",d2:"freed"},comp:21,reuse:16,out:7},
+   // ----- background
+   {tab:2,t:"15. In the background: the planner",x:"The planner watches the load and latency against targets and scales the pools: more prefill workers when long prompts queue up, more decode workers when many users stream long answers. It is not in the request path. Dynamo runs on Kubernetes with its own operator.",
+    on:["n-planner","e-pl","n-p1","n-d1"],f:["","","",""],rt:null,
+    st:{p1:"prefix cache",p2:"empty",d1:"freed",d2:"freed"},comp:0,reuse:0,out:0},
+   {tab:2,t:"16. In the background: the KV block manager",x:"A GPU holds a limited number of tokens in its cache and no more. The KV block manager lets Dynamo keep cold blocks in other memory tiers, such as CPU memory or disk, and bring them back when a conversation continues. That makes the effective cache larger than the GPU memory.",
+    on:["n-p1","n-d1"],f:["","","",""],rt:null,
+    st:{p1:"hot blocks in GPU memory, cold blocks offloaded (CPU or disk)",p2:"empty",d1:"freed",d2:"freed"},comp:0,reuse:0,out:0}
+  ];
+  var TABS=["Question 1: a cold start","Question 2: a follow-up","In the background"];
+  var i=0,timer=null;
+  function $(id){return document.getElementById(id);}
+  function show(){
+    var s=S[i];
+    $("title").textContent=s.t;$("text").textContent=s.x;
+    var all=["n-client","n-front","n-router","n-p1","n-p2","n-d1","n-d2","n-planner"];
+    all.forEach(function(id){[id,id+"-m"].forEach(function(k){$(k).setAttribute("class","nd"+(s.on.indexOf(id)>=0?" on":""));});});
+    var eds=["e-cf","e-fr","e-rp1","e-rp2","e-p1d1","e-p1d2","e-p2d1","e-p2d2","e-rd1","e-rd2","e-ret","e-ret2","e-fc","e-pl"];
+    eds.concat(eds.map(function(x){return x+"-m";})).forEach(function(eid){
+      var el=$(eid),m=eid.slice(-2)==="-m",id=m?eid.slice(0,-2):eid,on=s.on.indexOf(id)>=0,base=el.getAttribute("data-base");
+      if(base===null){base=el.getAttribute("class");el.setAttribute("data-base",base);}
+      el.setAttribute("class",base+(on?" on":""));
+      if(el.hasAttribute("marker-end"))el.setAttribute("marker-end","url(#"+(on?"arrA":"arr")+(m?"-m)":")"));
+    });
+    $("f1l").textContent=s.f[0]||"";$("f1").innerHTML=s.f[0]?(s.f[1]||""):'<span style="color:var(--muted)">nothing to show in this step</span>';
+    $("f2l").textContent=s.f[2]||"";$("f2").style.display=s.f[2]?"":"none";$("f2").innerHTML=s.f[3]||"";$("f2l").style.display=s.f[2]?"":"none";
+    $("rt").innerHTML=s.rt||'<span style="color:var(--muted)">no routing decision in this step</span>';
+    var st=s.st;
+    $("kvl").innerHTML='<b>Prefill 1</b><span>'+esc(st.p1)+'</span><b>Prefill 2</b><span>'+esc(st.p2)+'</span><b>Decode 1</b><span>'+esc(st.d1)+'</span><b>Decode 2</b><span>'+esc(st.d2)+'</span>';
+    function short(x){return x==="empty"||x==="freed"?"":x.length>22?x.slice(0,21)+"...":x;}
+    $("t-p1").textContent=st.p1==="empty"?"":"cache: yes";$("t-p2").textContent=st.p2==="empty"?"":"cache: yes";
+    $("t-d1").textContent=(st.d1==="empty"||st.d1==="freed")?"":"holds KV";$("t-d2").textContent=(st.d2==="empty"||st.d2==="freed")?"":"holds KV";
+    ["p1","p2","d1","d2"].forEach(function(k){$("t-"+k+"-m").textContent=$("t-"+k).textContent;});
+    $("fComp").textContent=s.comp;$("fReuse").textContent=s.reuse;$("fOut").textContent=s.out;
+    $("tabs").innerHTML=TABS.map(function(n,k){return '<button class="tab'+(s.tab===k?" on":"")+'" data-k="'+k+'">'+n+'</button>';}).join("");
+    $("cnt").textContent="Step "+(i+1)+" of "+S.length;
+    $("back").disabled=(i===0);$("next").disabled=(i===S.length-1);
+  }
+  function play(on){
+    var b=$("play");
+    if(on&&!timer){if(i===S.length-1)i=0;timer=setInterval(function(){if(i<S.length-1){i++;show();}else play(false);},2200);}
+    if(!on&&timer){clearInterval(timer);timer=null;}
+    b.className="b"+(on?" on":"");b.setAttribute("aria-pressed",on?"true":"false");if(on)show();
+  }
+  $("next").onclick=function(){play(false);if(i<S.length-1){i++;show();}};
+  $("back").onclick=function(){play(false);if(i>0){i--;show();}};
+  $("play").onclick=function(){play(!timer);};
+  $("reset").onclick=function(){play(false);i=0;show();};
+  $("tabs").addEventListener("click",function(e){
+    var b=e.target.closest(".tab");if(!b)return;var k=+b.getAttribute("data-k");
+    for(var n=0;n<S.length;n++){if(S[n].tab===k){play(false);i=n;show();break;}}
+  });
+  show();
+})();
+</script>
+
+<script>
+/* Course frame: report this page's height and follow the course theme. */
+(function(){
+  if(parent===window)return;
+  function send(){parent.postMessage({lab:1,height:Math.ceil(document.body.getBoundingClientRect().height)+4},"*");}
+  new ResizeObserver(send).observe(document.body);addEventListener("load",send);
+  addEventListener("message",function(e){if(e.source!==parent||!e.data||!("labTheme" in e.data))return;
+    if(e.data.labTheme)document.documentElement.dataset.theme=e.data.labTheme;else delete document.documentElement.dataset.theme;});
+})();
+</script>
+</body></html>

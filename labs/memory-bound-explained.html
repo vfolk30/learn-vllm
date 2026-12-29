@@ -1,0 +1,206 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Memory-Bound Explained</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one flow diagram (memory, pipe, workers) driven by sliders, then a bar chart of block-size results. */
+:root {
+  --bg:#eef2f5; --panel:#ffffff; --ink:#14202b; --muted:#566676; --line:#d5dde4;
+  --accent:#0b6e8a; --accent-ink:#ffffff;
+  --ok:#1d7448; --ok-bg:#e2f2e9; --warn:#8f5b00; --warn-bg:#fcefd2; --crit:#b3261e; --crit-bg:#fae3e1; --info:#1b57a8; --info-bg:#e1ecfa; --idle:#6b7a88; --idle-bg:#edf1f4;
+  --mem:#1b57a8; --work:#1d7448; --pipe:#0b6e8a;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#0e151b; --panel:#151f28; --ink:#e5ecf2; --muted:#92a3b2; --line:#2a3946; --accent:#4fb3d1; --accent-ink:#06222c;
+  --ok:#62d09a; --ok-bg:#153325; --warn:#f0b64a; --warn-bg:#3a2d12; --crit:#ff8d84; --crit-bg:#3d1b19; --info:#80b6f6; --info-bg:#15294a; --idle:#93a3b1; --idle-bg:#1b2833;
+  --mem:#80b6f6; --work:#62d09a; --pipe:#4fb3d1; color-scheme:dark; } }
+:root[data-theme="dark"] {
+  --bg:#0e151b; --panel:#151f28; --ink:#e5ecf2; --muted:#92a3b2; --line:#2a3946; --accent:#4fb3d1; --accent-ink:#06222c;
+  --ok:#62d09a; --ok-bg:#153325; --warn:#f0b64a; --warn-bg:#3a2d12; --crit:#ff8d84; --crit-bg:#3d1b19; --info:#80b6f6; --info-bg:#15294a; --idle:#93a3b1; --idle-bg:#1b2833;
+  --mem:#80b6f6; --work:#62d09a; --pipe:#4fb3d1; color-scheme:dark; }
+* { box-sizing:border-box; }
+body { background:var(--bg); color:var(--ink); font:14px/1.5 var(--sans); margin:0; }
+.wrap { max-width:1040px; margin:0 auto; padding-block:22px 40px; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px)); display:flex; flex-direction:column; gap:16px; }
+h1 { font-size:24px; line-height:1.2; margin:0; letter-spacing:-0.01em; text-wrap:balance; }
+h2 { font-size:16px; margin:0 0 8px; } p { margin:0 0 8px; }
+.sub { color:var(--muted); max-width:70ch; margin-top:6px; } .muted { color:var(--muted); } .small { font-size:12px; }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; min-width:0; }
+.two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; }
+@media (max-width:760px) { .two { grid-template-columns:minmax(0,1fr); } }
+.presets { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.btn { font:inherit; font-weight:500; border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:6px; padding:7px 12px; cursor:pointer; }
+.btn:hover { border-color:var(--accent); } .btn[aria-pressed="true"] { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.f { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); margin-bottom:12px; min-width:0; } .f b { color:var(--ink); font-weight:600; }
+input[type=range] { width:100%; }
+input[type=number] { width:100%; font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+.diagram { width:100%; height:auto; display:block; }
+.diagram text { font-family:var(--sans); fill:var(--ink); font-size:13px; }
+.diagram .m { fill:var(--muted); font-size:12px; }
+.banner { border-radius:6px; padding:10px 12px; font-weight:500; margin:12px 0; }
+.banner.mem { background:var(--info-bg); color:var(--info); } .banner.cmp { background:var(--ok-bg); color:var(--ok); }
+.metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+.metric { border:1px solid var(--line); border-radius:6px; padding:8px 10px; min-width:0; }
+.metric .k { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+.metric .v { font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; line-height:1.3; } .metric .d { font-size:12px; color:var(--muted); }
+table { border-collapse:collapse; width:100%; font-size:13px; }
+th { text-align:left; font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); padding:6px 8px; border-bottom:1px solid var(--line); }
+td { padding:6px 8px; border-bottom:1px solid var(--line); } td.n { text-align:right; font-variant-numeric:tabular-nums; }
+.scroll { overflow-x:auto; }
+.chart text { font-family:var(--sans); fill:var(--muted); font-size:12px; } .chart .grid { stroke:var(--line); stroke-width:1; }
+.chart .bar { fill:var(--accent); } .chart .ref { stroke:var(--warn); stroke-width:2; stroke-dasharray:5 4; } .chart .lbl { fill:var(--ink); font-size:12px; font-weight:600; }
+.quote { border-left:3px solid var(--accent); padding:4px 12px; font-style:italic; margin-top:10px; }
+.rb { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:8px; }
+</style>
+<link rel="stylesheet" href="lab.css">
+
+<main class="wrap">
+  <header>
+    <h1>Memory-Bound Explained</h1>
+    <p class="sub">A GPU has fast workers and a slower path that brings them data. Move the sliders and watch which one limits the speed. The numbers describe a made-up example GPU. Replace them with values from your own datasheet.</p>
+  </header>
+
+  <section class="panel">
+    <h2>1. The flow: memory, pipe, workers</h2>
+    <div class="presets" id="presets" role="group" aria-label="Examples"></div>
+    <svg class="diagram" id="pic" viewBox="0 0 760 250" role="img" aria-labelledby="dt">
+      <title id="dt">Data flows from GPU memory through a pipe to the workers that calculate</title>
+      <g id="gm"><rect x="10" y="30" width="170" height="170" rx="8" fill="none" stroke="var(--mem)" stroke-width="2"/>
+      <text x="95" y="22" text-anchor="middle" style="font-weight:600">GPU memory (the shelves)</text>
+      <g id="shelves"></g></g>
+      <g id="gp"><rect x="180" y="95" width="400" height="40" fill="var(--idle-bg)" stroke="var(--line)"/>
+      <rect id="pipefill" x="180" y="95" width="0" height="40" fill="var(--pipe)" opacity="0.25"/>
+      <line id="flow" x1="185" y1="115" x2="575" y2="115" stroke="var(--pipe)" stroke-width="6" stroke-dasharray="14 10" stroke-linecap="round"/></g>
+      <text id="pipename" x="380" y="82" text-anchor="middle" style="font-weight:600">The pipe (the truck route)</text>
+      <text id="pipelabel" x="380" y="158" text-anchor="middle" class="m"></text>
+      <g id="gk"><rect x="580" y="30" width="170" height="170" rx="8" fill="none" stroke="var(--work)" stroke-width="2"/>
+      <text x="665" y="22" text-anchor="middle" style="font-weight:600">Workers (the chefs)</text>
+      <g id="workers"></g>
+      <text id="worklabel" x="665" y="222" text-anchor="middle" class="m"></text></g>
+      <text id="memlabel" x="95" y="222" text-anchor="middle" class="m"></text>
+    </svg>
+    <div id="verdict"></div>
+    <div class="two" style="margin-top:6px">
+      <div>
+        <label class="f"><span>Pipe speed (memory bandwidth): <b id="bw-v"></b> GB/s</span><input type="range" id="bw" min="25" max="1000" step="5"></label>
+        <label class="f"><span>Worker speed (maths per second): <b id="cp-v"></b> thousand million operations per second</span><input type="range" id="cp" min="500" max="40000" step="100"></label>
+      </div>
+      <div>
+        <label class="f"><span>Work per byte fetched: <b id="in-v"></b> operations for every byte</span><input type="range" id="in" min="0" max="100" step="0.5"></label>
+        <p class="small muted">Few operations per byte means the workers have little to do with each delivery, so they wait. Many operations per byte keeps them busy.</p>
+      </div>
+    </div>
+    <div class="metrics" id="metrics" style="margin-top:6px"></div>
+  </section>
+
+  <section class="panel">
+    <h2>2. What would make it faster?</h2>
+    <p class="small muted">Double one thing and see what happens to the speed. This tells you which one to spend money on.</p>
+    <div class="scroll"><table><thead><tr><th>Change</th><th class="n">Speed after</th><th class="n">Gain</th></tr></thead><tbody id="whatif"></tbody></table></div>
+    <div class="quote">Memory-bound means the job spends its time waiting for data. Faster maths does not help. Faster memory, or fetching less data, does.</div>
+  </section>
+
+  <details class="more"><summary>More: measure the bandwidth of a GPU</summary><section class="panel">
+    <p class="small muted">These are made-up results in GB per second for a small program that adds two lists on the GPU. Type your own, and the chart updates. The dashed line is the bandwidth from the slider above.</p>
+    <div class="rb" id="bsInputs"></div>
+    <svg class="chart" id="chart" viewBox="0 0 640 280" style="margin-top:12px;width:100%;height:auto" role="img" aria-label="Example bandwidth by threads per block"></svg>
+    <p id="bsNote" class="small muted"></p>
+  </section></details>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const S = { bw: 400, cp: 20000, ix: 4, preset: 0 };
+const PRE = [
+  { n: 'One user', bw: 400, cp: 20000, ix: 4, d: 'About 4 operations per byte of 4-bit weights' },
+  { n: '8 users together', bw: 400, cp: 20000, ix: 29, d: 'The same weights serve 8 users at once' },
+  { n: '64 users together', bw: 400, cp: 20000, ix: 230, d: 'Many users per weight read' },
+  { n: 'One user, faster memory', bw: 1000, cp: 20000, ix: 4, d: 'Memory 2.5 times faster, same one user' },
+  { n: 'Simple program: adding two lists', bw: 400, cp: 10000, ix: 0.08, d: '1 addition for every 12 bytes moved' }
+];
+const fx = (x, d = 1) => Number(x).toFixed(d);
+function perf(bw, cp, ix) { return Math.min(cp, bw * ix); }   // billion operations per second
+function render() {
+  $('bw-v').textContent = S.bw; $('cp-v').textContent = S.cp.toLocaleString(); $('in-v').textContent = S.ix < 1 ? fx(S.ix, 2) : fx(S.ix, S.ix < 10 ? 1 : 0);
+  const p = perf(S.bw, S.cp, S.ix), bytes = S.ix > 0 ? p / S.ix : 0;
+  const memU = Math.min(1, bytes / S.bw), wU = Math.min(1, p / S.cp), ridge = S.cp / S.bw, memBound = S.ix < ridge;
+  $('pipefill').setAttribute('width', 400 * memU);
+  $('pipelabel').textContent = 'Using ' + fx(bytes, 0) + ' of ' + S.bw + ' GB/s (' + fx(memU * 100, 0) + '%)';
+  $('worklabel').textContent = fx(wU * 100, wU * 100 < 10 ? 1 : 0) + '% busy';
+  $('memlabel').textContent = fx(memU * 100, 0) + '% of the delivery speed in use';
+  const lit = Math.round(wU * 24);
+  $('workers').innerHTML = Array.from({ length: 24 }, (_, i) => { const x = 598 + (i % 6) * 24, y = 48 + Math.floor(i / 6) * 36; return '<rect x="' + x + '" y="' + y + '" width="18" height="26" rx="3" fill="' + (i < lit ? 'var(--work)' : 'var(--idle-bg)') + '" stroke="var(--work)" stroke-width="1"/>'; }).join('');
+  const full = Math.round(memU * 12);
+  $('shelves').innerHTML = Array.from({ length: 12 }, (_, i) => { const x = 28 + (i % 3) * 48, y = 46 + Math.floor(i / 3) * 36; return '<rect x="' + x + '" y="' + y + '" width="40" height="26" rx="3" fill="' + (i < full ? 'var(--mem)' : 'var(--idle-bg)') + '" stroke="var(--mem)" stroke-width="1"/>'; }).join('');
+  $('verdict').innerHTML = memBound
+    ? '<div class="banner mem">Memory-bound: the workers are only ' + fx(wU * 100, wU * 100 < 10 ? 1 : 0) + '% busy because they wait for data. The pipe is the limit.</div>'
+    : '<div class="banner cmp">Compute-bound: the pipe has spare room (' + fx(memU * 100, 0) + '% used) and the workers are the limit.</div>';
+  $('metrics').innerHTML =
+    '<div class="metric"><div class="k">Speed achieved</div><div class="v">' + fx(p, 0) + '</div><div class="d">thousand million operations per second</div></div>' +
+    '<div class="metric"><div class="k">Workers busy</div><div class="v">' + fx(wU * 100, wU * 100 < 10 ? 1 : 0) + '%</div><div class="d">of their top speed</div></div>' +
+    '<div class="metric"><div class="k">Pipe in use</div><div class="v">' + fx(memU * 100, 0) + '%</div><div class="d">of the delivery speed</div></div>' +
+    '<div class="metric"><div class="k">Balance point</div><div class="v">' + fx(ridge, 0) + '</div><div class="d">operations per byte. Below this, memory-bound</div></div>';
+  const wi = [['Now', p], ['Workers twice as fast', perf(S.bw, S.cp * 2, S.ix)], ['Memory twice as fast', perf(S.bw * 2, S.cp, S.ix)], ['Twice the work per byte (for example, batching)', perf(S.bw, S.cp, S.ix * 2)]];
+  $('whatif').innerHTML = wi.map(([n, v], i) => '<tr><td>' + n + '</td><td class="n">' + fx(v, 0) + '</td><td class="n">' + (i ? (v / p > 1.005 ? '<b>' + fx(v / p, 2) + 'x</b>' : 'no gain') : '-') + '</td></tr>').join('');
+  document.querySelectorAll('#presets button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === S.preset)));
+  chart();
+}
+function chart() {
+  const sizes = [32, 64, 128, 256, 512, 1024], vals = sizes.map(s => parseFloat($('bs' + s).value));
+  const W = matchMedia('(max-width:640px)').matches ? 340 : 640, H = 260, L = 46, R = 12, T = 18, B = 34, max = Math.max(250, S.bw * 1.15), Y = v => T + (1 - v / max) * (H - T - B), bw = (W - L - R) / sizes.length;
+  let g = '';
+  [0, 100, 200, 300, 400, 600, 800, 1000].filter(v => v <= max).forEach(v => { g += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '"/><text x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + v + '</text>'; });
+  let bars = '';
+  sizes.forEach((s, i) => { const v = vals[i], x = L + i * bw + bw * 0.18, w = bw * 0.64; bars += '<text x="' + (x + w / 2) + '" y="' + (H - 12) + '" text-anchor="middle">' + s + '</text>';
+    if (!isNaN(v) && v > 0) bars += '<rect class="bar" x="' + x + '" y="' + Y(v) + '" width="' + w + '" height="' + (Y(0) - Y(v)) + '"/><text class="lbl" x="' + (x + w / 2) + '" y="' + (Y(v) - 5) + '" text-anchor="middle">' + v + '</text>'; });
+  $('chart').setAttribute('viewBox', '0 0 ' + W + ' 280'); $('chart').innerHTML = g + bars + '<line class="ref" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(S.bw) + '" y2="' + Y(S.bw) + '"/><text x="' + (W - R) + '" y="' + (Y(S.bw) - 5) + '" text-anchor="end">datasheet ' + S.bw + ' GB/s</text><text x="' + (L + (W - L - R) / 2) + '" y="' + (H + 18) + '" text-anchor="middle" style="font-size:12px">threads per block</text><text x="4" y="10" style="font-size:12px">GB/s</text>';
+  const ok = vals.filter(v => !isNaN(v) && v > 0);
+  if (ok.length) { const best = Math.max(...ok); $('bsNote').textContent = 'Best result: ' + best + ' GB/s, which is ' + fx(best / S.bw * 100, 0) + '% of the datasheet figure.'; } else $('bsNote').textContent = '';
+}
+$('presets').innerHTML = PRE.map((p, i) => '<button class="btn" type="button" data-i="' + i + '" title="' + p.d + '">' + p.n + '</button>').join('');
+$('presets').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const p = PRE[+b.dataset.i]; S.preset = +b.dataset.i; S.bw = p.bw; S.cp = p.cp; S.ix = p.ix; sync(); });
+const ixToS = ix => (Math.log10(ix) + 2) / 4.5 * 100, sToIx = v => Math.pow(10, -2 + v / 100 * 4.5);
+function sync() { $('bw').value = S.bw; $('cp').value = S.cp; $('in').value = ixToS(S.ix); render(); }
+$('bw').addEventListener('input', e => { S.bw = +e.target.value; S.preset = -1; render(); });
+$('cp').addEventListener('input', e => { S.cp = +e.target.value; S.preset = -1; render(); });
+$('in').addEventListener('input', e => { S.ix = sToIx(+e.target.value); S.preset = -1; render(); });
+const mine = { 32: 160, 64: 300, 128: 340, 256: 350, 512: 330, 1024: 300 };
+$('bsInputs').innerHTML = Object.keys(mine).map(s => '<label class="f"><span>' + s + ' threads</span><input type="number" id="bs' + s + '" min="0" step="0.1" value="' + mine[s] + '" placeholder="GB/s"></label>').join('');
+Object.keys(mine).forEach(s => $('bs' + s).addEventListener('input', chart));
+// Moving dashes: faster when the pipe is busier. Skipped when the viewer prefers reduced motion.
+let off = 0, last = 0;
+const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function tick(t) {
+  const dt = last ? (t - last) / 1000 : 0; last = t;
+  const p = perf(S.bw, S.cp, S.ix), u = S.ix > 0 ? Math.min(1, (p / S.ix) / S.bw) : 0;
+  off -= (10 + 190 * u) * dt; $('flow').setAttribute('stroke-dashoffset', off);
+  requestAnimationFrame(tick);
+}
+if (!still) requestAnimationFrame(tick);
+sync();
+/* Phones: memory on top, workers below, and the pipe between them. */
+const mq = matchMedia('(max-width:640px)');
+function lay() {
+  const p = mq.matches, T = (id, t) => $(id).setAttribute('transform', p ? t : ''), A = (id, o) => { for (const k in o) $(id).setAttribute(k, o[k]); };
+  A('pic', { viewBox: p ? '0 0 340 552' : '0 0 760 250' });
+  T('gm', 'translate(15 0)'); T('gp', 'matrix(0 .315 -1 0 225 143.3)'); T('gk', 'translate(-555 320)');
+  A('pipename', p ? { x: 142, y: 256, 'text-anchor': 'start' } : { x: 380, y: 82, 'text-anchor': 'middle' });
+  A('pipelabel', p ? { x: 142, y: 278, 'text-anchor': 'start' } : { x: 380, y: 158, 'text-anchor': 'middle' });
+  $('memlabel').style.display = p ? 'none' : ''; chart();
+}
+mq.addEventListener('change', lay); lay();
+</script>
+
+<script>
+/* Course frame: report this page's height and follow the course theme. */
+(function(){
+  if(parent===window)return;
+  function send(){parent.postMessage({lab:1,height:Math.ceil(document.body.getBoundingClientRect().height)+4},"*");}
+  new ResizeObserver(send).observe(document.body);addEventListener("load",send);
+  addEventListener("message",function(e){if(e.source!==parent||!e.data||!("labTheme" in e.data))return;
+    if(e.data.labTheme)document.documentElement.dataset.theme=e.data.labTheme;else delete document.documentElement.dataset.theme;});
+})();
+</script>
+</body></html>

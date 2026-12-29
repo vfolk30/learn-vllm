@@ -1,0 +1,556 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Model GPU Fit Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+ --bg:#eef2f5;--panel:#fff;--ink:#14202b;--muted:#566676;--line:#d5dde4;--accent:#0b6e8a;--accent-ink:#fff;
+ --ok:#1d7448;--ok-bg:#e2f2e9;--warn:#8f5b00;--warn-bg:#fcefd2;--crit:#b3261e;--crit-bg:#fae3e1;--info:#1b57a8;--info-bg:#e1ecfa;--idle:#6b7a88;--idle-bg:#edf1f4;
+ --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e151b;--panel:#151f28;--ink:#e5ecf2;--muted:#92a3b2;--line:#2a3946;--accent:#4fb3d1;--accent-ink:#06222c;--ok:#62d09a;--ok-bg:#153325;--warn:#f0b64a;--warn-bg:#3a2d12;--crit:#ff8d84;--crit-bg:#3d1b19;--info:#80b6f6;--info-bg:#15294a;--idle:#93a3b1;--idle-bg:#1b2833;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e151b;--panel:#151f28;--ink:#e5ecf2;--muted:#92a3b2;--line:#2a3946;--accent:#4fb3d1;--accent-ink:#06222c;--ok:#62d09a;--ok-bg:#153325;--warn:#f0b64a;--warn-bg:#3a2d12;--crit:#ff8d84;--crit-bg:#3d1b19;--info:#80b6f6;--info-bg:#15294a;--idle:#93a3b1;--idle-bg:#1b2833;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--sans)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head><body>
+<style>
+.wrap{max-width:1180px;margin:0 auto;padding-block:22px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+h1{font-size:24px;line-height:1.2;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:16px;margin:0 0 8px}h3{font-size:13px;margin:14px 0 6px}
+p{margin:0 0 8px}.sub{color:var(--muted);max-width:76ch;margin-top:6px}.muted{color:var(--muted)}.small{font-size:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.tabs button{font:inherit;font-weight:600;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 14px;cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);margin-bottom:12px;min-width:0}.f b{color:var(--ink);font-weight:600}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+select,input[type=number]{width:100%;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+input[type=range]{width:100%}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.banner{border-radius:6px;padding:10px 12px;font-weight:500;margin-bottom:12px}
+.banner.ok{background:var(--ok-bg);color:var(--ok)}.banner.warn{background:var(--warn-bg);color:var(--warn)}.banner.crit{background:var(--crit-bg);color:var(--crit)}.banner.info{background:var(--info-bg);color:var(--info)}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.metric{border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-width:0}
+.metric .k{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.metric .v{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.3}
+.metric .d{font-size:12px;color:var(--muted)}
+.bar{display:flex;height:22px;border-radius:5px;overflow:hidden;background:var(--idle-bg);border:1px solid var(--line)}
+.bar i{display:block;height:100%}.s1{background:var(--info)}.s2{background:var(--ok)}.s3{background:var(--warn)}.s4{background:var(--idle)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.legend .l1::before{background:var(--info)}.legend .l2::before{background:var(--ok)}.legend .l3::before{background:var(--warn)}.legend .l4::before{background:var(--idle)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{text-align:left;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.sel td{background:var(--info-bg)}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.tag.ok{background:var(--ok-bg);color:var(--ok)}.tag.warn{background:var(--warn-bg);color:var(--warn)}.tag.crit{background:var(--crit-bg);color:var(--crit)}.tag.idle{background:var(--idle-bg);color:var(--idle)}
+.mono{font-family:var(--mono);font-size:12px}
+.calc{font-family:var(--mono);font-size:12px;background:var(--idle-bg);border-radius:6px;padding:10px 12px;line-height:1.7;overflow-x:auto;white-space:pre}
+.note{border-left:3px solid var(--warn);background:var(--warn-bg);padding:8px 12px;border-radius:0 6px 6px 0;font-size:13px;margin-bottom:12px}
+.say{border-left:3px solid var(--accent);background:var(--info-bg);padding:8px 12px;border-radius:0 6px 6px 0;font-size:13px;margin:8px 0}
+.cmp{display:flex;flex-direction:column;gap:6px}
+.cmp .r{display:grid;grid-template-columns:110px minmax(0,1fr) 110px;gap:8px;align-items:center;font-size:12px}
+.cmp .t{height:16px;background:var(--idle-bg);border-radius:4px;overflow:hidden}.cmp .t i{display:block;height:100%}
+.chk{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.chk:last-child{border-bottom:0}.chk input{margin-top:3px}.chk .q{font-weight:600}.chk .w{color:var(--muted);font-size:12px}
+.btn{font:inherit;font-weight:600;color:var(--accent-ink);background:var(--accent);border:0;border-radius:6px;padding:8px 14px;cursor:pointer}
+.btn.alt{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+ol.trace{margin:0;padding-left:20px}ol.trace li{margin-bottom:6px}
+.big{font-size:18px;font-weight:600}
+</style>
+<link rel="stylesheet" href="lab.css">
+
+<main class="wrap">
+<header>
+ <h1>Model and GPU calculator</h1>
+ <p class="sub">Start with a small model on one GPU, then change one thing at a time. Prices and speeds are examples, so replace them with your own numbers.</p>
+</header>
+<div class="tabs" role="tablist" aria-label="Sections">
+ <button role="tab" id="t-sizing" data-tab="sizing" aria-selected="true">1. Sizing</button>
+ <button role="tab" id="t-cost" data-tab="cost" aria-selected="false">2. Cost and break-even</button>
+ <button role="tab" id="t-place" data-tab="place" aria-selected="false">3. Placement and router</button>
+ <button role="tab" id="t-ask" data-tab="ask" aria-selected="false">4. Questions to ask</button>
+ <button role="tab" id="t-drill" data-tab="drill" aria-selected="false">5. Math drill</button>
+</div>
+
+<!-- ============ 1 SIZING ============ -->
+<section id="p-sizing" class="grid">
+ <div class="stack">
+  <div class="panel">
+   <h2>Model</h2>
+   <label class="f">Preset<select id="preset" data-k="preset"></select></label>
+   <div id="presetnote" class="note small"></div>
+   <div class="row2">
+    <label class="f"><span>Total parameters, billions</span><input type="number" id="p" data-k="p" min="0.1" step="0.1"></label>
+    <label class="f"><span>Active parameters, billions</span><input type="number" id="a" data-k="a" min="0.1" step="0.1"></label>
+   </div>
+   <div class="row2">
+    <label class="f"><span>Weights format</span><select id="fmt" data-k="fmt"></select></label>
+    <label class="f"><span>KV cache format</span><select id="kvf" data-k="kvf"><option value="1">FP16 (as listed)</option><option value="0.5">FP8 (half)</option></select></label>
+   </div>
+   <label class="f"><span>KV cache per token, KB (FP16, from config or the vLLM log)</span><input type="number" id="kv" data-k="kv" min="0.1" step="0.1"></label>
+  </div>
+  <div class="panel">
+   <h2>Workload</h2>
+   <label class="f"><span>Context per request: <b id="ctx-v"></b> tokens</span><input type="range" id="ctx" data-k="ctx" min="1024" max="1048576" step="1024"></label>
+   <label class="f"><span>Requests in flight at once: <b id="conc-v"></b></span><input type="range" id="conc" data-k="conc" min="1" max="512"></label>
+  </div>
+  <div class="panel">
+   <h2>GPUs</h2>
+   <label class="f">GPU type<select id="gpu" data-k="gpu"></select></label>
+   <div class="row2">
+    <label class="f"><span>Memory per GPU, GB</span><input type="number" id="gmem" data-k="gmem" min="8" step="1"></label>
+    <label class="f"><span>Bandwidth per GPU, TB/s</span><input type="number" id="gbw" data-k="gbw" min="0.1" step="0.05"></label>
+   </div>
+   <label class="f">GPUs in each node<select id="gpn" data-k="gpn"><option>1</option><option>2</option><option>4</option><option>8</option></select></label>
+   <label class="f"><span>Nodes: <b id="nodes-v"></b> (<span id="ngpu-v"></span> in total)</span><input type="range" id="nodes" data-k="nodes" min="1" max="6"></label>
+   <div class="row2">
+    <label class="f"><span>Usable memory: <b id="util-v"></b>%</span><input type="range" id="util" data-k="util" min="50" max="98"></label>
+    <label class="f"><span>Overhead per GPU: <b id="ovh-v"></b> GB</span><input type="range" id="ovh" data-k="ovh" min="0" max="15" step="0.5"></label>
+   </div>
+   <p class="small muted">H200 141 GB and 4.8 TB/s, H100 80 GB and 3.35 TB/s, A100 80 GB and 2.0 TB/s are NVIDIA's published figures (<a href="https://www.nvidia.com/en-us/data-center/h200/" target="_blank" rel="noopener">H200</a>, <a href="https://www.nvidia.com/en-us/data-center/h100/" target="_blank" rel="noopener">H100</a>, <a href="https://images.nvidia.com/data-center/a100/a100-datasheet.pdf" target="_blank" rel="noopener">A100</a>). The Blackwell-class line is an example only. Confirm on the vendor page.</p>
+   <p class="small muted">Model sizes for Kimi K3 and GLM 5.3 follow NVIDIA's pages for <a href="https://build.nvidia.com/moonshotai/kimi-k3" target="_blank" rel="noopener">Kimi K3</a> and <a href="https://build.nvidia.com/z-ai/glm-5-3" target="_blank" rel="noopener">GLM 5.3</a>. Their cache sizes here are estimates.</p>
+  </div>
+ </div>
+ <div class="stack">
+  <div class="panel">
+   <h2>Result</h2>
+   <div id="verdict"></div>
+   <div class="metrics" id="metrics"></div>
+   <div id="bar"></div>
+   <h3>The arithmetic step by step</h3>
+   <div class="calc" id="calc"></div>
+  </div>
+  <div class="panel">
+   <h2>Speed ceiling (decode is memory-bound)</h2>
+   <div class="calc" id="speed"></div>
+   <p class="small muted">Upper bounds only. They ignore communication between GPUs, expert load imbalance and compute. Real speed is lower. Measure it.</p>
+  </div>
+  <div class="panel">
+   <h2>Same model on 1 to 6 nodes</h2>
+   <div class="scroll"><table><thead><tr><th class="n">Nodes</th><th class="n">GPUs</th><th class="n">Memory left for KV cache</th><th class="n">Tokens in cache</th><th class="n">Users at this context</th><th>Verdict</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </div>
+ </div>
+</section>
+
+<!-- ============ 2 COST ============ -->
+<section id="p-cost" class="grid" hidden>
+ <div class="stack">
+  <div class="panel">
+   <h2>Self-hosted: the deployment from tab 1</h2>
+   <p class="small muted">Uses the GPU count from the Sizing tab: <b id="c-n"></b> GPUs.</p>
+   <div class="row2">
+    <label class="f"><span>Rented price, $ per GPU-hour (placeholder)</span><input type="number" id="price" data-k="price" min="0" step="0.1"></label>
+    <label class="f"><span>Owned cost, $ per GPU-hour (placeholder)</span><input type="number" id="own" data-k="own" min="0" step="0.1"></label>
+   </div>
+   <div class="row2">
+    <label class="f"><span>Plateau throughput, tokens/s (placeholder: measure it)</span><input type="number" id="tps" data-k="tps" min="1" step="100"></label>
+    <label class="f"><span>Average utilisation: <b id="cutil-v"></b>%</span><input type="range" id="cutil" data-k="cutil" min="5" max="100" step="5"></label>
+   </div>
+   <p class="small muted">Owned cost per GPU-hour = purchase price spread over 3 to 4 years, plus power, space, support and staff share, divided by hours. Rental prices differ a lot between providers and change often, so enter a current quote.</p>
+  </div>
+  <div class="panel">
+   <h2>API price</h2>
+   <div class="row2">
+    <label class="f"><span>Input, $ per million tokens</span><input type="number" id="pin" data-k="pin" min="0" step="0.05"></label>
+    <label class="f"><span>Output, $ per million tokens</span><input type="number" id="pout" data-k="pout" min="0" step="0.05"></label>
+   </div>
+   <label class="f"><span>Input tokens per output token (mix): <b id="ratio-v"></b> : 1</span><input type="range" id="ratio" data-k="ratio" min="0" max="20" step="0.5"></label>
+   <label class="f"><span>Tokens per month, millions: <b id="vol-v"></b> M</span><input type="range" id="vol" data-k="vol" min="10" max="30000" step="10"></label>
+   <p class="small muted">The defaults 1.40 and 4.40 are examples. Enter the current list price of the API you want to compare.</p>
+  </div>
+ </div>
+ <div class="stack">
+  <div class="panel">
+   <h2>Result</h2>
+   <div id="cverdict"></div>
+   <div class="metrics" id="cmetrics"></div>
+   <h3>Monthly cost at your volume</h3>
+   <div class="cmp" id="cbars"></div>
+   <h3>The arithmetic</h3>
+   <div class="calc" id="ccalc"></div>
+  </div>
+  <div class="panel">
+   <h2>Where the lines cross</h2>
+   <div class="scroll"><table><thead><tr><th class="n">Million tokens per month</th><th class="n">API</th><th class="n">Rented 24/7</th><th class="n">Owned</th><th>Cheapest</th></tr></thead><tbody id="crows"></tbody></table></div>
+   <p class="small muted">Rented and owned costs are fixed per deployment, so they step up when the volume exceeds one deployment's capacity at your utilisation.</p>
+  </div>
+ </div>
+</section>
+
+<!-- ============ 3 PLACEMENT ============ -->
+<section id="p-place" class="grid" hidden>
+ <div class="stack">
+  <div class="panel">
+   <h2>Workload</h2>
+   <label class="f">Example workloads<select id="wl" data-k="wl"></select></label>
+   <div class="row2">
+    <label class="f"><span>Requests per day</span><input type="number" id="req" data-k="req" min="1" step="100"></label>
+    <label class="f"><span>Peak to average ratio</span><input type="number" id="peak" data-k="peak" min="1" step="0.5"></label>
+   </div>
+   <div class="row2">
+    <label class="f"><span>Input tokens per request</span><input type="number" id="tin" data-k="tin" min="1" step="50"></label>
+    <label class="f"><span>Output tokens per request</span><input type="number" id="tout" data-k="tout" min="1" step="50"></label>
+   </div>
+   <div class="row2">
+    <label class="f">Latency need<select id="lat" data-k="lat"><option value="interactive">Interactive</option><option value="batch">Batch, can wait</option></select></label>
+    <label class="f">Pattern<select id="pat" data-k="pat"><option value="steady">Steady</option><option value="bursty">Bursty</option></select></label>
+   </div>
+   <div class="row2">
+    <label class="f">Data sensitivity<select id="sens" data-k="sens"><option value="restricted">Restricted: must stay on-prem</option><option value="internal">Internal: on-prem or approved cloud</option><option value="public">Public or low risk</option></select></label>
+    <label class="f">Needs frontier model quality?<select id="front" data-k="front"><option value="no">No, open-weight is good enough</option><option value="yes">Yes, only a frontier API passes</option></select></label>
+   </div>
+   <label class="f"><span>Batch discount on the API, %: <b id="disc-v"></b> (only if batch, check your provider)</span><input type="range" id="disc" data-k="disc" min="0" max="60" step="5"></label>
+   <p class="small muted">Prices and throughput come from tab 2. The deployment is the one sized in tab 1.</p>
+  </div>
+ </div>
+ <div class="stack">
+  <div class="panel">
+   <h2>Load</h2>
+   <div class="metrics" id="wmetrics"></div>
+  </div>
+  <div class="panel">
+   <h2>Decision</h2>
+   <div id="wverdict"></div>
+   <div class="scroll"><table><thead><tr><th>Option</th><th class="n">Cost per month</th><th>Allowed?</th><th>Note</th></tr></thead><tbody id="wrows"></tbody></table></div>
+   <h3>Fastest (heuristic, measure it)</h3>
+   <p id="wfast"></p>
+  </div>
+  <div class="panel">
+   <h2>Router trace for one request of this workload</h2>
+   <ol class="trace" id="wtrace"></ol>
+   <h3>Failover chain</h3>
+   <p id="wfail"></p>
+  </div>
+ </div>
+</section>
+
+<!-- ============ 4 ASK ============ -->
+<section id="p-ask" class="grid" hidden>
+ <div class="stack">
+  <div class="panel"><h2>Ask these first, for every workload</h2><div id="ask1"></div></div>
+  <div class="panel"><h2>Ask when it matters</h2><div id="ask2"></div></div>
+ </div>
+ <div class="stack">
+  <div class="panel">
+   <h2>Your assumptions</h2>
+   <p class="small muted">Built from the numbers you entered in the other tabs. Put them at the top of your plan, and note how the result changes if they are wrong.</p>
+   <div class="calc" id="assume" style="white-space:pre-wrap"></div>
+   <div class="btns"><button class="btn alt" id="copyassume" type="button">Copy</button><span class="small muted" id="copied"></span></div>
+  </div>
+  <div class="panel">
+   <h2>How to use the answers</h2>
+   <ul style="margin:0;padding-left:18px">
+    <li>Write each answer down as a number with a unit. Use it in the maths.</li>
+    <li>If nobody knows a number, write down an assumption, mark it and continue.</li>
+    <li>Restate the hard constraint (data sensitivity) before you recommend anything.</li>
+    <li>End with what you would measure first.</li>
+   </ul>
+  </div>
+ </div>
+</section>
+
+<!-- ============ 5 DRILL ============ -->
+<section id="p-drill" hidden>
+ <div class="panel" style="max-width:760px">
+  <h2>Math drill</h2>
+  <p class="muted">Random questions on GPU sizing. Work it out on paper, type the number, check. Answers within 2% count as right.</p>
+  <div class="metrics"><div class="metric"><div class="k">Score</div><div class="v" id="d-score">0 / 0</div></div><div class="metric"><div class="k">Streak</div><div class="v" id="d-streak">0</div></div></div>
+  <div id="d-q" class="big"></div>
+  <div class="row2" style="margin-top:10px;max-width:420px"><label class="f"><span id="d-unit">Your answer</span><input type="number" id="d-ans" step="any"></label></div>
+  <div class="btns"><button class="btn" id="d-check" type="button">Check</button><button class="btn alt" id="d-show" type="button">Show the steps</button><button class="btn alt" id="d-next" type="button">New question</button></div>
+  <div id="d-res" style="margin-top:12px"></div>
+ </div>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const fx=(x,d=1)=>Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const f0=x=>fx(x,0);
+const money=x=>'$'+fx(x,0);
+const FMT={fp16:['FP16 or BF16 (2 bytes)',2],fp8:['FP8 or INT8 (1 byte)',1],fp4:['FP4 or MXFP4 (0.5 byte)',0.5]};
+const GPUS={h200:['NVIDIA H200 141 GB',141,4.8],h100:['NVIDIA H100 80 GB',80,3.35],a100:['NVIDIA A100 80 GB',80,2.0],b200:['Blackwell-class 192 GB (example)',192,8.0],custom:['Custom',141,4.8]};
+const PRE={
+ k3:{n:'Kimi K3',p:2800,a:104,fmt:'fp4',kv:27.6,ctx:32768,conc:32,note:'2.8T total, 104B active, ships as MXFP4 (about 1.4 TB). Only 24 of 93 layers keep a growing cache. The KV figure here is an ILLUSTRATION borrowed from DeepSeek-style attention (24 layers x (512+64) x 2 bytes). Replace it from the model config.json or the vLLM log.'},
+ glm:{n:'GLM 5.3',p:753,a:40,fmt:'fp8',kv:89.9,ctx:32768,conc:32,note:'About 753B total, about 40B active, native FP8. 78 layers with compressed attention (kv_lora_rank 512 + rope 64): 78 x 576 x 2 bytes = about 90 KB per token. The sparse-attention indexer adds a little more. Confirm in the vLLM log.'},
+ llama70:{n:'Llama 3.3 70B',p:70.6,a:70.6,fmt:'fp16',kv:327.7,ctx:8192,conc:16,note:'Dense model. KV = 2 x 80 layers x 8 KV heads x 128 x 2 bytes = 327,680 bytes per token.'},
+ mistral7:{n:'Mistral 7B',p:7.24,a:7.24,fmt:'fp16',kv:131.1,ctx:2048,conc:32,note:'KV = 2 x 32 x 8 x 128 x 2 = 131,072 bytes (128 KiB) per token.'},
+ custom:{n:'Custom',p:100,a:100,fmt:'fp16',kv:100,ctx:8192,conc:8,note:'Type your own numbers.'}
+};
+const WL={
+ code:['Internal code assistant',20000,3000,400,4,'interactive','steady','restricted','no'],
+ chat:['Customer-facing chat',200000,800,300,8,'interactive','bursty','internal','no'],
+ nightly:['Nightly document summaries',100000,4000,500,1,'batch','steady','public','no'],
+ exec:['Executive Q&A on confidential reports',300,6000,800,3,'interactive','bursty','restricted','no'],
+ agent:['Long tool-loop agent',30000,12000,600,3,'interactive','steady','internal','no'],
+ frontier:['Hard reasoning, frontier quality needed',2000,3000,1500,5,'interactive','bursty','public','yes'],
+ custom:['Custom',10000,1000,300,3,'interactive','steady','internal','no']
+};
+const S={preset:'mistral7',p:7.24,a:7.24,fmt:'fp16',kv:131.1,kvf:'1',ctx:2048,conc:32,gpu:'h200',gmem:141,gbw:4.8,nodes:1,gpn:1,util:90,ovh:5,
+ price:5,own:3,tps:5000,cutil:50,pin:1.4,pout:4.4,ratio:3,vol:3000,
+ wl:'code',req:20000,tin:3000,tout:400,peak:4,lat:'interactive',pat:'steady',sens:'restricted',front:'no',disc:0};
+const opts=(o,sel)=>Object.keys(o).map(k=>'<option value="'+k+'"'+(k===sel?' selected':'')+'>'+(o[k].n||o[k][0])+'</option>').join('');
+
+/* ---------- core maths ---------- */
+function sizing(nodes){
+ const n=nodes||S.nodes,N=n*(+S.gpn),bytes=FMT[S.fmt][1],W=S.p*bytes;
+ const kvTok=S.kv*1000*(+S.kvf);
+ const kvNeed=kvTok*S.ctx*S.conc/1e9;
+ const usable=S.gmem*S.util/100;
+ const perGpu=usable-S.ovh;
+ const pool=N*perGpu-W;
+ const minW=perGpu>0?Math.ceil(W/perGpu):Infinity;
+ const minAll=perGpu>0?Math.ceil((W+kvNeed)/perGpu):Infinity;
+ const tokens=pool>0?pool*1e9/kvTok:0;
+ const bwTot=N*S.gbw*1000;
+ return{N,bytes,W,kvTok,kvNeed,usable,perGpu,pool,minW,minAll,nodesNeeded:Math.ceil(minAll/(+S.gpn)),tokens,users:tokens/S.ctx,bwTot,stepsFull:bwTot/W,stepsAct:bwTot/(S.a*bytes),act:S.a*bytes};
+}
+function apiBlend(){return(S.pin*S.ratio+S.pout)/(S.ratio+1)}
+function costs(){
+ const z=sizing(),N=z.N,hrR=N*S.price,hrO=N*S.own,eff=S.tps*S.cutil/100,bl=apiBlend();
+ const capM=eff*3600*730/1e6; // million tokens per month per deployment
+ return{z,N,hrR,hrO,eff,bl,capM,selfPerM:hrR/(eff*3600/1e6),ownPerM:hrO/(eff*3600/1e6),beR:hrR/bl*1e6/3600,beO:hrO/bl*1e6/3600};
+}
+function place(){
+ const c=costs(),tokDay=S.req*(S.tin+S.tout),avg=tokDay/86400,pk=avg*S.peak,share=pk/S.tps;
+ const batch=S.lat==='batch';
+ const apiM=(S.req*S.tin*30/1e6*S.pin+S.req*S.tout*30/1e6*S.pout)*(batch?1-S.disc/100:1);
+ const deps=Math.max(1,Math.ceil(share));
+ const ownM=share*c.hrO*730;
+ const rentM=batch?(tokDay*30/S.tps/3600)*c.hrR:deps*c.hrR*730;
+ let allowed={restricted:['onprem'],internal:['onprem','rented'],public:['onprem','rented','api']}[S.sens];
+ if(S.front==='yes')allowed=allowed.filter(x=>x==='api');
+ return{c,tokDay,avg,pk,share,deps,apiM,ownM,rentM,allowed,batch,cost:{onprem:ownM,rented:rentM,api:apiM}};
+}
+/* ---------- render: sizing ---------- */
+function rSizing(){
+ const z=sizing(),g=GPUS[S.gpu];
+ $('ctx-v').textContent=f0(S.ctx);$('conc-v').textContent=S.conc;$('nodes-v').textContent=S.nodes;$('ngpu-v').textContent=z.N;$('util-v').textContent=S.util;$('ovh-v').textContent=S.ovh;
+ $('presetnote').textContent=PRE[S.preset].note;
+ const total=z.N*S.gmem;
+ let v;
+ if(z.W>z.N*z.usable)v='<div class="banner crit">Does not fit. The weights need '+fx(z.W,0)+' GB and '+z.N+(z.N>1?' GPUs give ':' GPU gives ')+fx(z.N*z.usable,0)+' GB usable. Minimum GPUs for the weights alone: '+z.minW+'.</div>';
+ else if(z.pool<z.kvNeed)v='<div class="banner warn">The weights fit but the KV cache for your load does not. Cache needed '+fx(z.kvNeed,0)+' GB, left '+fx(Math.max(0,z.pool),0)+' GB. You need about '+z.minAll+' GPUs ('+z.nodesNeeded+' node'+(z.nodesNeeded>1?'s':'')+'), or fewer users, or a shorter context.</div>';
+ else v='<div class="banner ok">Fits on '+z.N+(z.N>1?' GPUs':' GPU')+'. About '+fx(z.pool-z.kvNeed,0)+' GB is still free after the KV cache for your load.</div>';
+ $('verdict').innerHTML=v;
+ $('metrics').innerHTML=
+  '<div class="metric"><div class="k">Weights</div><div class="v">'+fx(z.W,0)+' GB</div><div class="d">'+S.p+' B x '+z.bytes+' byte</div></div>'+
+  '<div class="metric"><div class="k">GPUs for weights only</div><div class="v">'+z.minW+'</div><div class="d">'+fx(z.W,0)+' / '+fx(z.perGpu,1)+' GB after overhead</div></div>'+
+  '<div class="metric"><div class="k">GPUs with your load</div><div class="v">'+(isFinite(z.minAll)?z.minAll:'-')+'</div><div class="d">'+z.nodesNeeded+' node'+(z.nodesNeeded>1?'s':'')+' with '+S.gpn+' GPU'+(+S.gpn>1?'s':'')+'</div></div>'+
+  '<div class="metric"><div class="k">Memory left for cache</div><div class="v">'+fx(Math.max(0,z.pool),0)+' GB</div><div class="d">on '+z.N+(z.N>1?' GPUs':' GPU')+'</div></div>'+
+  '<div class="metric"><div class="k">KV per token</div><div class="v">'+fx(z.kvTok/1000,1)+' KB</div><div class="d">'+fx(z.kvTok*S.ctx/1e6,0)+' MB per full request</div></div>'+
+  '<div class="metric"><div class="k">Users that fit</div><div class="v">'+f0(z.users)+'</div><div class="d">at '+f0(S.ctx)+' tokens each</div></div>';
+ const wP=Math.min(100,z.W/total*100),kP=Math.min(100-wP,Math.min(z.kvNeed,Math.max(0,z.pool))/total*100),oP=Math.min(100-wP-kP,z.N*S.ovh/total*100);
+ $('bar').innerHTML='<div class="bar" role="img" aria-label="Memory breakdown"><i class="s1" style="width:'+wP+'%"></i><i class="s2" style="width:'+kP+'%"></i><i class="s4" style="width:'+oP+'%"></i></div><div class="legend"><span class="l1">Weights '+fx(z.W,0)+' GB</span><span class="l2">KV cache for your load '+fx(z.kvNeed,0)+' GB</span><span class="l4">Overhead '+fx(z.N*S.ovh,0)+' GB</span><span>Empty = free, out of '+f0(total)+' GB</span></div>';
+ $('calc').textContent=
+  'Total memory  = '+z.N+(z.N>1?' GPUs':' GPU')+' x '+S.gmem+' GB = '+f0(total)+' GB\n'+
+  'Usable / GPU  = '+S.gmem+' x '+S.util+'% = '+fx(z.usable,1)+' GB   (minus '+S.ovh+' GB overhead = '+fx(z.perGpu,1)+' GB)\n'+
+  'Weights       = '+S.p+' B x '+z.bytes+' byte = '+fx(z.W,0)+' GB\n'+
+  'GPUs (weights)= '+fx(z.W,0)+' / '+fx(z.perGpu,1)+' (after overhead) = '+fx(z.W/z.perGpu,2)+'  -> '+z.minW+'\n'+
+  'Cache pool    = '+z.N+' x '+fx(z.perGpu,1)+' - '+fx(z.W,0)+' = '+fx(z.pool,0)+' GB\n'+
+  'KV / token    = '+fx(z.kvTok/1000,1)+' KB\n'+
+  'Tokens        = '+fx(Math.max(0,z.pool),0)+' GB / '+fx(z.kvTok/1000,1)+' KB = '+f0(z.tokens)+' tokens\n'+
+  'Users         = '+f0(z.tokens)+' / '+f0(S.ctx)+' = '+f0(z.users);
+ $('speed').textContent=
+  'Bandwidth     = '+z.N+' x '+S.gbw+' TB/s = '+fx(z.N*S.gbw,1)+' TB/s\n'+
+  'Big batch     : all experts get read -> '+fx(z.bwTot,0)+' GB/s / '+fx(z.W,0)+' GB = at most '+fx(z.stepsFull,0)+' steps/s per user\n'+
+  'Batch of 1    : only active weights -> '+fx(z.bwTot,0)+' GB/s / '+fx(z.act,0)+' GB = at most '+f0(z.stepsAct)+' steps/s (theory)';
+ let rows='';
+ for(let n=1;n<=6;n++){const y=sizing(n);let tag;
+  if(y.W>y.N*y.usable)tag='<span class="tag crit">Weights do not fit</span>';
+  else if(y.pool<y.kvNeed)tag='<span class="tag warn">Weights fit, not your load</span>';
+  else tag='<span class="tag ok">Fits your load</span>';
+  rows+='<tr'+(n===S.nodes?' class="sel"':'')+'><td class="n">'+n+'</td><td class="n">'+y.N+'</td><td class="n">'+(y.pool>0?fx(y.pool,0)+' GB':'none')+'</td><td class="n">'+f0(y.tokens)+'</td><td class="n">'+f0(y.users)+'</td><td>'+tag+'</td></tr>';}
+ $('rows').innerHTML=rows;
+}
+/* ---------- render: cost ---------- */
+function rCost(){
+ const c=costs();
+ $('c-n').textContent=c.N;$('cutil-v').textContent=S.cutil;$('ratio-v').textContent=S.ratio;$('vol-v').textContent=f0(S.vol);
+ const apiM=S.vol*c.bl,rentM=c.hrR*730*Math.max(1,Math.ceil(S.vol/c.capM)),ownM=c.hrO*730*Math.max(1,Math.ceil(S.vol/c.capM));
+ const need=S.vol*1e6/(730*3600);
+ const best=Math.min(apiM,rentM,ownM);
+ const name=best===apiM?'the API':best===ownM?'owned GPUs':'rented GPUs';
+ $('cverdict').innerHTML='<div class="banner '+(best===apiM?'info':'ok')+'">At '+f0(S.vol)+' million tokens per month, the cheapest option is '+name+' ('+money(best)+' per month).</div>'+(need>c.eff?'<div class="note">That volume needs '+f0(need)+' tokens/s on average, more than one deployment gives at '+S.cutil+'% utilisation ('+f0(c.eff)+'). The tool adds deployments.</div>':'');
+ $('cmetrics').innerHTML=
+  '<div class="metric"><div class="k">API blended</div><div class="v">$'+fx(c.bl,2)+'</div><div class="d">per million tokens</div></div>'+
+  '<div class="metric"><div class="k">Rented, per million</div><div class="v">$'+fx(c.selfPerM,2)+'</div><div class="d">at '+S.cutil+'% utilisation</div></div>'+
+  '<div class="metric"><div class="k">Owned, per million</div><div class="v">$'+fx(c.ownPerM,2)+'</div><div class="d">at '+S.cutil+'% utilisation</div></div>'+
+  '<div class="metric"><div class="k">Break-even vs rented</div><div class="v">'+f0(c.beR)+'</div><div class="d">tokens/s, sustained</div></div>'+
+  '<div class="metric"><div class="k">Break-even vs owned</div><div class="v">'+f0(c.beO)+'</div><div class="d">tokens/s, sustained</div></div>'+
+  '<div class="metric"><div class="k">One deployment holds</div><div class="v">'+f0(c.capM)+' M</div><div class="d">tokens per month</div></div>';
+ const mx=Math.max(apiM,rentM,ownM)||1,bar=(l,v,col)=>'<div class="r"><span>'+l+'</span><div class="t"><i style="width:'+(v/mx*100)+'%;background:'+col+'"></i></div><span class="mono">'+money(v)+'</span></div>';
+ $('cbars').innerHTML=bar('API',apiM,'var(--info)')+bar('Rented 24/7',rentM,'var(--warn)')+bar('Owned',ownM,'var(--ok)');
+ $('ccalc').textContent=
+  'API blended   = ('+S.pin+' x '+S.ratio+' + '+S.pout+') / ('+S.ratio+' + 1) = $'+fx(c.bl,2)+' per M\n'+
+  'Rented / hour = '+c.N+' GPUs x $'+S.price+' = $'+fx(c.hrR,0)+'\n'+
+  'Effective t/s = '+f0(S.tps)+' x '+S.cutil+'% = '+f0(c.eff)+'\n'+
+  'Rented per M  = '+fx(c.hrR,0)+' / ('+f0(c.eff)+' x 3,600 / 1,000,000) = $'+fx(c.selfPerM,2)+'\n'+
+  'Break-even    = '+fx(c.hrR,0)+' / '+fx(c.bl,2)+' x 1,000,000 / 3,600 = '+f0(c.beR)+' tokens/s\n'+
+  'Month         = hours x 730; API = '+f0(S.vol)+' M x $'+fx(c.bl,2)+' = '+money(apiM);
+ const vols=[100,250,500,1000,2000,4000,8000,16000];let r='';
+ vols.forEach(v=>{const a=v*c.bl,k=Math.max(1,Math.ceil(v/c.capM)),re=c.hrR*730*k,ow=c.hrO*730*k,m=Math.min(a,re,ow);
+  const w=m===a?'API':m===ow?'Owned':'Rented';
+  r+='<tr><td class="n">'+f0(v)+'</td><td class="n">'+money(a)+'</td><td class="n">'+money(re)+'</td><td class="n">'+money(ow)+'</td><td><span class="tag '+(w==='API'?'idle':'ok')+'">'+w+'</span></td></tr>';});
+ $('crows').innerHTML=r;
+}
+/* ---------- render: placement ---------- */
+const NAME={onprem:'Your own GPUs',rented:'Rented cloud GPUs',api:'Serverless API'};
+function rPlace(){
+ const w=place(),c=w.c;$('disc-v').textContent=S.disc;
+ $('wmetrics').innerHTML=
+  '<div class="metric"><div class="k">Tokens per day</div><div class="v">'+fx(w.tokDay/1e6,1)+' M</div><div class="d">'+f0(S.req)+' x ('+f0(S.tin)+' + '+f0(S.tout)+')</div></div>'+
+  '<div class="metric"><div class="k">Average</div><div class="v">'+f0(w.avg)+' tok/s</div><div class="d">tokens per day / 86,400</div></div>'+
+  '<div class="metric"><div class="k">Peak</div><div class="v">'+f0(w.pk)+' tok/s</div><div class="d">average x '+S.peak+'</div></div>'+
+  '<div class="metric"><div class="k">Share of one deployment</div><div class="v">'+f0(w.share*100)+'%</div><div class="d">peak / '+f0(S.tps)+' tok/s plateau</div></div>';
+ const al=w.allowed,list=al.length?al.slice().sort((a,b)=>w.cost[a]-w.cost[b]):[];
+ const cheapAll=['onprem','rented','api'].slice().sort((a,b)=>w.cost[a]-w.cost[b])[0];
+ let ban;
+ if(!al.length)ban='<div class="banner crit">Conflict: restricted or internal data, but only a frontier API passes quality. Raise it. Options: approved zero-retention contract, a private deployment, or accept a lower-quality on-prem model.</div>';
+ else{const ch=list[0],oc=w.share>1&&al.includes('onprem');
+  const tail=(cheapAll!==ch&&!al.includes(cheapAll)?' The cheapest option overall is '+NAME[cheapAll]+', but '+(S.front==='yes'?'it does not reach the quality you need.':'the data class does not allow it.'):'');
+  if(oc&&list.length>1){const o=list.find(x=>x!=='onprem');ban='<div class="banner warn">Peak is '+f0(w.share*100)+'% of one deployment. Run on-prem up to its capacity and send the overflow to <b>'+NAME[o]+'</b> ('+money(w.cost[o])+' per month if it took everything).'+tail+'</div>';}
+  else if(oc)ban='<div class="banner warn">Only on-prem is allowed, and peak is '+f0(w.share*100)+'% of one deployment. Add nodes, or queue and shed the lowest priority at peak.'+tail+'</div>';
+  else ban='<div class="banner ok">Choose: <b>'+NAME[ch]+'</b> ('+money(w.cost[ch])+' per month).'+tail+'</div>';}
+ $('wverdict').innerHTML=ban;
+ const notes={onprem:w.share>1?'Peak exceeds one deployment: queue or overflow.':'Pro-rata share of owned capacity at peak. If it is free capacity, the marginal cost is lower.',
+  rented:w.batch?'Batch: pay only for the hours needed (spot or on demand).':'Sized for peak: '+w.deps+' deployment(s) reserved 24/7.',
+  api:w.batch&&S.disc?'Includes '+S.disc+'% batch discount.':'Pay per token, nothing when idle.'};
+ $('wrows').innerHTML=['onprem','rented','api'].map(k=>{const ok=al.includes(k);return'<tr><td>'+NAME[k]+'</td><td class="n">'+money(w.cost[k])+'</td><td>'+(ok?'<span class="tag ok">Allowed</span>':'<span class="tag crit">Not allowed</span>')+'</td><td class="small">'+notes[k]+'</td></tr>';}).join('');
+ let fast;
+ if(w.batch)fast='Latency does not matter here. Use the cheapest allowed option and run it off-peak.';
+ else if(al.includes('onprem')&&w.share<=0.7)fast='On-prem: no network hop outside, you control batching, and load is at '+f0(w.share*100)+'% of capacity so queues stay short.';
+ else if(al.includes('api'))fast='API: no queue at your load and nothing to scale, but check the provider rate limits and its latency under load.';
+ else if(al.includes('rented'))fast='Rented GPUs: scale the number of deployments to the peak. Add network latency to your estimate.';
+ else fast='On-prem is the only allowed option, and it is at '+f0(w.share*100)+'% of capacity. Expect queueing at peak, so cap concurrency and shed lowest priority first.';
+ $('wfast').textContent=fast;
+ const tr=[];
+ tr.push('<b>Authenticate.</b> The team key identifies the caller and the data class it may send.');
+ tr.push('<b>Data class: '+S.sens+'.</b> Allowed backends: '+(al.length?al.map(x=>NAME[x]).join(', '):'none (conflict)')+'.');
+ tr.push('<b>Quality:</b> '+(S.front==='yes'?'frontier model required, so only the API qualifies.':'an open-weight model passes our evaluation, so all allowed backends qualify.'));
+ tr.push('<b>Latency and pattern:</b> '+(w.batch?'batch, so queue it for cheap capacity.':'interactive, '+S.pat+', peak '+S.peak+' x average.'));
+ tr.push('<b>Cost:</b> cheapest allowed is '+(list[0]?NAME[list[0]]:'n/a')+'. Utilisation of owned capacity decides overflow (above about 70%, send non-restricted overflow to the next backend).');
+ tr.push('<b>Call, stream, log:</b> tokens, latency, backend, cost, key, reason.');
+ $('wtrace').innerHTML=tr.map(x=>'<li>'+x+'</li>').join('');
+ let fail;
+ if(!al.length)fail='No allowed backend. Reject with a clear error until the conflict is resolved.';
+ else if(S.sens==='restricted')fail='Another on-prem replica, then queue with a time limit, then reject. Never fall back outside the network.';
+ else fail=list.map(x=>NAME[x]).join(' then ')+'. Each step only after health check, cooldown and bounded retries fail.';
+ $('wfail').textContent=fail;
+}
+/* ---------- render: ask ---------- */
+const ASK1=[
+ ['How many requests per day, and what is the peak per second?','Sets concurrency, so the GPU count.'],
+ ['Input and output tokens per request, on average?','Cost is per token. Input-heavy and output-heavy loads cost differently.'],
+ ['Steady, daily cycle, or bursty? Peak to average?','Bursty favours the API. Steady favours owning.'],
+ ['Targets for first token, tokens/s per user, p95? Interactive or batch?','Batch can wait for cheap capacity.'],
+ ['What data does it see? Personal, secret, source code, regulated? Residency rules?','The hard constraint. Removes options.'],
+ ['What model quality is needed? Has an open-weight model been tested on our prompts?','A cheaper model that fails quality is not cheaper.'],
+ ['How long is the context? Do requests share a prefix?','Drives KV cache memory and prefix-cache savings.'],
+ ['What availability is required, and what happens during an outage?','Sets spare capacity and failover.']
+];
+const ASK2=[
+ ['Do you already own GPU servers? How busy are they now?','Free capacity changes the answer completely.'],
+ ['API contract terms: retention, training on our data, region, zero-retention option?','Decides if internal data may use an API.'],
+ ['Cloud contracts, credits, committed spend?','Changes effective prices.'],
+ ['Growth forecast over 12 to 24 months?','Owning is a 3 to 4 year decision.'],
+ ['Who operates the platform? On-call? Skills?','People cost can exceed GPU cost.'],
+ ['Capital or operating budget? Lead time to buy GPUs?','Buying takes months, renting minutes.'],
+ ['Power, cooling and rack limits?','Limits on-prem growth.'],
+ ['How are model weights approved (licence, scan)? Air-gap?','Model intake process and licence terms.'],
+ ['How are costs charged back to teams?','Needs per-team metering in the gateway.']
+];
+function chk(a,pre){return a.map((x,i)=>'<label class="chk"><input type="checkbox" id="'+pre+i+'"><span><span class="q">'+x[0]+'</span><br><span class="w">'+x[1]+'</span></span></label>').join('')}
+function rAsk(){
+ const z=sizing(),c=costs(),w=place();
+ $('assume').textContent=
+  'Model and sizing\n- Model: '+PRE[S.preset].n+', '+S.p+' B total, '+S.a+' B active, weights '+FMT[S.fmt][0]+'.\n- GPUs: '+z.N+' x '+GPUS[S.gpu][0]+', '+S.util+'% usable, '+S.ovh+' GB overhead per GPU.\n- KV cache '+fx(z.kvTok/1000,1)+' KB per token (to be confirmed in the startup log). Context '+f0(S.ctx)+', '+S.conc+' requests at once.\n\n'+
+  'Cost\n- GPU price $'+S.price+' per hour rented, $'+S.own+' owned. Plateau '+f0(S.tps)+' tokens/s at '+S.cutil+'% utilisation.\n- API $'+S.pin+' in and $'+S.pout+' out per million tokens, mix '+S.ratio+':1, blended $'+fx(c.bl,2)+'.\n\n'+
+  'Workload\n- '+f0(S.req)+' requests per day, '+f0(S.tin)+' in and '+f0(S.tout)+' out tokens, peak '+S.peak+' x average ('+f0(w.pk)+' tokens/s).\n- Data class '+S.sens+', '+S.lat+', '+S.pat+'.\n\nIf any of these is wrong, the answer changes mainly through utilisation and data class.';
+}
+/* ---------- drill ---------- */
+let D={score:0,total:0,streak:0,q:null,done:false};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function genQ(){
+ const t=Math.floor(Math.random()*6);
+ if(t===0){const P=pick([7,13,70,405,753,2800]),f=pick(['fp16','fp8','fp4']),b=FMT[f][1];
+  return{u:'GB',a:P*b,q:'A model has '+P+' billion parameters stored as '+FMT[f][0]+'. How many GB are the weights?',s:P+' B x '+b+' byte = '+fx(P*b,1)+' GB'};}
+ if(t===1){const W=pick([140,753,1400,2800]),m=pick([80,141]),u=pick([0.9,0.85]),us=m*u,n=Math.ceil(W/us);
+  return{u:'GPUs',a:n,exact:true,q:'Weights are '+W+' GB. GPUs have '+m+' GB and you use '+Math.round(u*100)+'% of it. How many GPUs hold the weights (ignore cache and overhead)?',s:m+' x '+u+' = '+fx(us,1)+' GB usable. '+W+' / '+fx(us,1)+' = '+fx(W/us,2)+', round up = '+n};}
+ if(t===2){const g=pick([5,6,11,12,16,23,45]),n=Math.ceil(g/8);
+  return{u:'nodes',a:n,exact:true,q:'You need '+g+' GPUs and each node has 8. How many whole nodes do you reserve?',s:g+' / 8 = '+fx(g/8,2)+', round up = '+n};}
+ if(t===3){const pool=pick([63,100,222,300,550]),kv=pick([27.6,90,131,328]),tok=pool*1e9/(kv*1000);
+  return{u:'tokens',a:tok,q:'The KV cache pool is '+pool+' GB and each token costs '+kv+' KB. How many tokens fit in the cache?',s:pool+' GB = '+pool+' x 1,000,000 KB. '+pool+',000,000 / '+kv+' = '+f0(tok)+' tokens'};}
+ if(t===4){const hr=pick([20,40,60,80]),ts=pick([1000,2000,5000]),r=hr/(ts*3600/1e6);
+  return{u:'$ per million tokens',a:r,q:'GPUs cost $'+hr+' per hour and produce '+ts+' tokens per second, all day. What is the cost per million tokens?',s:ts+' x 3,600 = '+f0(ts*3600)+' tokens/h = '+fx(ts*3600/1e6,2)+' M/h. $'+hr+' / '+fx(ts*3600/1e6,2)+' = $'+fx(r,2)};}
+ const hr=pick([20,40,60]),p=pick([1,2.15,5,15]),r=hr/p*1e6/3600;
+ return{u:'tokens per second',a:r,q:'GPUs cost $'+hr+' per hour. An API costs $'+p+' per million tokens. What sustained tokens per second make them cost the same?',s:'$'+hr+' / $'+p+' = '+fx(hr/p,2)+' M tokens per hour. x 1,000,000 / 3,600 = '+f0(r)+' tokens/s'};
+}
+function dNew(){D.q=genQ();D.done=false;$('d-q').textContent=D.q.q;$('d-unit').textContent='Your answer ('+D.q.u+')';$('d-ans').value='';$('d-res').innerHTML='';}
+function dScore(){$('d-score').textContent=D.score+' / '+D.total;$('d-streak').textContent=D.streak;}
+function dCheck(){
+ const raw=$('d-ans').value;if(raw==='')return;const v=+raw,a=D.q.a;
+ const ok=D.q.exact?v===a:Math.abs(v-a)/a<=0.02;
+ if(!D.done){D.total++;if(ok){D.score++;D.streak++;}else D.streak=0;D.done=true;dScore();}
+ $('d-res').innerHTML='<div class="banner '+(ok?'ok':'crit')+'">'+(ok?'Right.':'Not quite. The answer is '+(D.q.exact?a:fx(a,2))+' '+D.q.u+'.')+'</div><div class="calc">'+D.q.s+'</div>';
+}
+function dShow(){$('d-res').innerHTML='<div class="calc">'+D.q.s+'</div>';}
+/* ---------- wiring ---------- */
+function applyPreset(k){const p=PRE[k];S.preset=k;if(k!=='custom'){S.p=p.p;S.a=p.a;S.fmt=p.fmt;S.kv=p.kv;S.ctx=p.ctx;S.conc=p.conc;}syncFields();}
+function applyGpu(k){S.gpu=k;if(k!=='custom'){S.gmem=GPUS[k][1];S.gbw=GPUS[k][2];}syncFields();}
+function applyWl(k){const w=WL[k];S.wl=k;if(k!=='custom'){[S.req,S.tin,S.tout,S.peak,S.lat,S.pat,S.sens,S.front]=w.slice(1);}syncFields();}
+function syncFields(){document.querySelectorAll('[data-k]').forEach(e=>{const k=e.dataset.k;if(String(e.value)!==String(S[k]))e.value=S[k];});renderAll();}
+function renderAll(){rSizing();rCost();rPlace();rAsk();}
+$('preset').innerHTML=opts(PRE,S.preset);$('fmt').innerHTML=opts(FMT,S.fmt);$('gpu').innerHTML=opts(GPUS,S.gpu);$('wl').innerHTML=opts(WL,S.wl);
+$('ask1').innerHTML=chk(ASK1,'must-');$('ask2').innerHTML=chk(ASK2,'maybe-');
+document.querySelectorAll('[data-k]').forEach(e=>{
+ const h=ev=>{const k=e.dataset.k;
+  if(k==='preset'){applyPreset(e.value);return;}
+  if(k==='gpu'){applyGpu(e.value);return;}
+  if(k==='wl'){applyWl(e.value);return;}
+  if(e.tagName==='SELECT'&&['fmt','kvf','lat','pat','sens','front'].includes(k))S[k]=e.value;
+  else{const v=+e.value;if(e.value===''||!isFinite(v))return;S[k]=v;
+   if(['p','a','kv'].includes(k)){S.preset='custom';$('preset').value='custom';}
+   if(['gmem','gbw'].includes(k)){S.gpu='custom';$('gpu').value='custom';}
+   if(['req','tin','tout','peak'].includes(k)){S.wl='custom';$('wl').value='custom';}}
+  renderAll();};
+ e.addEventListener('input',h);e.addEventListener('change',h);
+});
+const TABS=['sizing','cost','place','ask','drill'];
+function showTab(t){if(!TABS.includes(t))t='sizing';TABS.forEach(x=>{$('p-'+x).hidden=x!==t;$('t-'+x).setAttribute('aria-selected',x===t?'true':'false');});}
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{showTab(b.dataset.tab);try{location.hash=b.dataset.tab}catch(e){}}));
+addEventListener('hashchange',()=>showTab(location.hash.slice(1)));
+$('copyassume').addEventListener('click',()=>{const t=$('assume').textContent;
+ const done=m=>{$('copied').textContent=m;setTimeout(()=>$('copied').textContent='',2500)};
+ try{navigator.clipboard.writeText(t).then(()=>done('Copied'),()=>done('Select the text and copy it'))}catch(e){done('Select the text and copy it')}});
+$('d-check').addEventListener('click',dCheck);$('d-show').addEventListener('click',dShow);$('d-next').addEventListener('click',dNew);
+$('d-ans').addEventListener('keydown',e=>{if(e.key==='Enter')dCheck();});
+syncFields();dNew();dScore();showTab(location.hash.slice(1));
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body></html>
+
+<script>
+/* Course frame: report this page's height and follow the course theme. */
+(function(){
+  if(parent===window)return;
+  function send(){parent.postMessage({lab:1,height:Math.ceil(document.body.getBoundingClientRect().height)+4},"*");}
+  new ResizeObserver(send).observe(document.body);addEventListener("load",send);
+  addEventListener("message",function(e){if(e.source!==parent||!e.data||!("labTheme" in e.data))return;
+    if(e.data.labTheme)document.documentElement.dataset.theme=e.data.labTheme;else delete document.documentElement.dataset.theme;});
+})();
+</script>
+</body></html>

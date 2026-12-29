@@ -1,0 +1,626 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>GPU Scenario Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one lab, eight modules behind a tab bar. Each module = controls on top, GPUs and jobs in the middle, numbers and lessons below. */
+:root {
+  --bg: #eef2f5; --panel: #ffffff; --ink: #14202b; --muted: #566676; --line: #d5dde4;
+  --accent: #0b6e8a; --accent-ink: #ffffff;
+  --ok: #1d7448; --ok-bg: #e2f2e9; --warn: #8f5b00; --warn-bg: #fcefd2;
+  --crit: #b3261e; --crit-bg: #fae3e1; --info: #1b57a8; --info-bg: #e1ecfa;
+  --idle: #6b7a88; --idle-bg: #edf1f4;
+  --ta: #0b6e8a; --ta-bg: #dff1f6; --tb: #a65200; --tb-bg: #fdebd6; --tc: #6a43b0; --tc-bg: #ece6f8;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e151b; --panel: #151f28; --ink: #e5ecf2; --muted: #92a3b2; --line: #2a3946;
+    --accent: #4fb3d1; --accent-ink: #06222c;
+    --ok: #62d09a; --ok-bg: #153325; --warn: #f0b64a; --warn-bg: #3a2d12;
+    --crit: #ff8d84; --crit-bg: #3d1b19; --info: #80b6f6; --info-bg: #15294a;
+    --idle: #93a3b1; --idle-bg: #1b2833;
+    --ta: #5cc3de; --ta-bg: #12333d; --tb: #f0a35a; --tb-bg: #3b2812; --tc: #b79af0; --tc-bg: #2a2142;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e151b; --panel: #151f28; --ink: #e5ecf2; --muted: #92a3b2; --line: #2a3946;
+  --accent: #4fb3d1; --accent-ink: #06222c;
+  --ok: #62d09a; --ok-bg: #153325; --warn: #f0b64a; --warn-bg: #3a2d12;
+  --crit: #ff8d84; --crit-bg: #3d1b19; --info: #80b6f6; --info-bg: #15294a;
+  --idle: #93a3b1; --idle-bg: #1b2833;
+  --ta: #5cc3de; --ta-bg: #12333d; --tb: #f0a35a; --tb-bg: #3b2812; --tc: #b79af0; --tc-bg: #2a2142;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.5 var(--sans); margin: 0; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 22px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 16px; }
+h1 { font-size: 24px; line-height: 1.2; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 16px; margin: 0 0 8px; }
+h3 { font-size: 13px; margin: 0 0 6px; }
+p { margin: 0 0 8px; }
+.sub { color: var(--muted); max-width: 72ch; margin-top: 6px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0; }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.muted { color: var(--muted); } .small { font-size: 12px; } .mono { font-family: var(--mono); }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.three { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+@media (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr); } }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tabs a { text-decoration: none; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; font-weight: 500; }
+.tabs a:hover { border-color: var(--accent); }
+.tabs a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.rule { border-left: 3px solid var(--accent); padding: 6px 12px; background: var(--info-bg); border-radius: 0 6px 6px 0; margin: 8px 0; }
+.note { border: 1px solid var(--line); border-left: 3px solid var(--warn); background: var(--warn-bg); padding: 8px 12px; border-radius: 0 6px 6px 0; margin: 8px 0; font-size: 13px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th { text-align: left; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.tag.ok { background: var(--ok-bg); color: var(--ok); } .tag.crit { background: var(--crit-bg); color: var(--crit); }
+.tag.warn { background: var(--warn-bg); color: var(--warn); } .tag.info { background: var(--info-bg); color: var(--info); } .tag.idle { background: var(--idle-bg); color: var(--idle); }
+.ctl { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.ctl label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); min-width: 0; }
+.ctl label b { color: var(--ink); font-weight: 600; }
+select, input[type=range], input[type=number] { width: 100%; font: inherit; color: var(--ink); }
+select, input[type=number] { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.chk { flex-direction: row !important; align-items: center; gap: 8px !important; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.btn { font: inherit; font-weight: 500; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.danger { color: var(--crit); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+a.btn { text-decoration: none; display: inline-block; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.banner { border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; font-weight: 500; }
+.banner.info { background: var(--info-bg); color: var(--info); } .banner.ok { background: var(--ok-bg); color: var(--ok); }
+.banner.warn { background: var(--warn-bg); color: var(--warn); } .banner.crit { background: var(--crit-bg); color: var(--crit); }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.metric { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; min-width: 0; }
+.metric .k { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.metric .v { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.metric .d { font-size: 12px; color: var(--muted); }
+.bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--idle-bg); margin-top: 6px; }
+.bar i { display: block; height: 100%; }
+.bar .s1 { background: var(--info); } .bar .s2 { background: var(--ok); } .bar .s3 { background: var(--warn); } .bar .s4 { background: var(--crit); } .bar .s5 { background: var(--idle); }
+.log { max-height: 300px; overflow: auto; font-family: var(--mono); font-size: 12px; border: 1px solid var(--line); border-radius: 6px; }
+.log div { padding: 4px 10px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; }
+.log .ok { color: var(--ok); } .log .warn { color: var(--warn); } .log .crit { color: var(--crit); }
+.gpus { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 760px) { .gpus { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.gpu { border: 1px solid var(--line); border-radius: 6px; padding: 6px; min-height: 62px; font-size: 12px; overflow-wrap: anywhere; }
+.gpu .n { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.gpu.free { background: var(--idle-bg); color: var(--muted); }
+.gpu.ta { background: var(--ta-bg); border-color: var(--ta); } .gpu.tb { background: var(--tb-bg); border-color: var(--tb); } .gpu.tc { background: var(--tc-bg); border-color: var(--tc); }
+.gpu.borrowed { border-style: dashed; border-width: 2px; }
+.team { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; border-top: 4px solid var(--idle); min-width: 0; }
+.team.ta { border-top-color: var(--ta); } .team.tb { border-top-color: var(--tb); } .team.tc { border-top-color: var(--tc); }
+.team ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; }
+.chart { width: 100%; height: auto; display: block; }
+.chart text { fill: var(--muted); font-size: 12px; font-family: var(--sans); }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .ln { stroke: var(--accent); stroke-width: 2.5; fill: none; }
+.chart .cur { fill: var(--info); stroke: var(--panel); stroke-width: 2; }
+.chart .opt { fill: var(--ok); stroke: var(--panel); stroke-width: 2; }
+.fail-strip { display: flex; height: 26px; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: var(--ok-bg); }
+.fail-strip i { display: block; height: 100%; background: var(--crit); width: 2px; flex: none; }
+.quote { border-left: 3px solid var(--accent); padding: 4px 12px; font-style: italic; margin-top: 10px; }
+.cell-ok { color: var(--ok); } .cell-part { color: var(--warn); } .cell-fail { color: var(--crit); }
+ul.tight { margin: 4px 0 8px; padding-left: 18px; } ul.tight li { margin-bottom: 3px; }
+@media (prefers-reduced-motion: no-preference) { .bar i { transition: width 0.25s; } }
+</style>
+<link rel="stylesheet" href="lab.css">
+<style>.extra{flex-basis:100%;color:var(--muted);font-size:14px;margin-top:6px}</style>
+
+<main class="wrap">
+  <header>
+    <h1>GPU Scenario Lab</h1>
+    <p class="sub">Four situations from this lesson, then four more for extra practice. Everything is simulated, so you can try anything.</p>
+  </header>
+  <nav class="tabs" id="tabs" aria-label="Lab modules"></nav>
+  <div id="view" class="stack"></div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const fix = (n, d = 1) => Number(n).toFixed(d);
+let timers = [];
+const clearTimers = () => { timers.forEach(clearInterval); timers = []; };
+const MODS = [
+  { id: 'queues', name: 'Queues and preemption', fn: modQueues },
+  { id: 'idle', name: 'Idle GPUs', fn: modIdle },
+  { id: 'memory', name: 'Inference memory', fn: modMem },
+  { id: 'isolation', name: 'Tenant isolation', fn: modIso },
+  { id: 'failures', name: 'Failures and goodput', fn: modFail },
+  { id: 'cost', name: 'Cost and showback', fn: modCost },
+  { id: 'upgrade', name: 'Driver upgrade', fn: modUpg },
+  { id: 'practices', name: 'How large players do it', fn: modPrac }
+];
+function route() {
+  const id = (location.hash || '#queues').slice(1);
+  const m = MODS.find(m => m.id === id) || MODS[0];
+  clearTimers();
+  const link = x => '<a href="#' + x.id + '"' + (x.id === m.id ? ' aria-current="page"' : '') + '>' + x.name + '</a>';
+  $('tabs').innerHTML = MODS.slice(0, 4).map(link).join('') + '<span class="extra">Extra practice</span>' + MODS.slice(4).map(link).join('');
+  $('view').innerHTML = '';
+  m.fn($('view'));
+}
+window.addEventListener('hashchange', route);
+const panel = (html, cls) => '<section class="panel ' + (cls || '') + '">' + html + '</section>';
+const metric = (k, v, d, extra) => '<div class="metric"><div class="k">' + k + '</div><div class="v">' + v + '</div><div class="d">' + d + '</div>' + (extra || '') + '</div>';
+function logHtml(arr, n) { return arr.slice(0, n || 100).map(l => '<div class="' + l.l + '"><span class="muted">' + l.t + '</span><span>' + l.m + '</span></div>').join(''); }
+
+/* =========================================================
+   1. QUEUES AND PREEMPTION  (Kueue cohort and Borg-style priority, quota, preemption)
+   ========================================================= */
+const Q = {
+  teams: [{ id: 'A', name: 'Inference', prio: 1000, quota: 6, cls: 'ta' }, { id: 'B', name: 'Training', prio: 100, quota: 6, cls: 'tb' }, { id: 'C', name: 'Research', prio: 100, quota: 4, cls: 'tc' }],
+  total: 16, scen: 0, queue: 'best', preempt: 'reclaim', borrow: true, speed: 350,
+  t: 0, jobs: [], slots: [], log: [], script: [], evictions: 0, lost: 0, outages: 0, waits: [], nextId: 1, running: false
+};
+const QS = [
+  { name: '1. Borrow, then reclaim', queue: 'best', preempt: 'reclaim',
+    desc: 'Training borrows idle quota. When inference arrives with a guaranteed quota, the borrower is evicted and restarts from its checkpoint.',
+    script: [{ t: 1, team: 'B', name: 'train-1', gpus: 6, dur: 60, ckpt: true }, { t: 1, team: 'B', name: 'train-2', gpus: 4, dur: 60, ckpt: true }, { t: 1, team: 'C', name: 'research-1', gpus: 4, dur: 60, ckpt: true }, { t: 10, team: 'A', name: 'serve-1', gpus: 6, dur: 60, ckpt: false }] },
+  { name: '2. Same scenario, no checkpoint', queue: 'best', preempt: 'reclaim',
+    desc: 'The same eviction, but the borrowed job cannot checkpoint. Compare the work lost with scenario 1.',
+    script: [{ t: 1, team: 'B', name: 'train-1', gpus: 6, dur: 60, ckpt: false }, { t: 1, team: 'B', name: 'train-2', gpus: 4, dur: 60, ckpt: false }, { t: 1, team: 'C', name: 'research-1', gpus: 4, dur: 60, ckpt: true }, { t: 10, team: 'A', name: 'serve-1', gpus: 6, dur: 60, ckpt: false }] },
+  { name: '3. A big job at the head of the queue', queue: 'strict', preempt: 'reclaim',
+    desc: 'Strict ordering lets one 8-GPU job block small jobs while 6 GPUs sit idle. Switch to best-effort, reset and replay.',
+    script: [{ t: 1, team: 'A', name: 'serve-1', gpus: 6, dur: 80, ckpt: false }, { t: 1, team: 'C', name: 'research-1', gpus: 4, dur: 80, ckpt: true }, { t: 2, team: 'B', name: 'big-train', gpus: 8, dur: 30, ckpt: true }, { t: 3, team: 'B', name: 'small-1', gpus: 1, dur: 10, ckpt: true }, { t: 3, team: 'B', name: 'small-2', gpus: 1, dur: 10, ckpt: true }, { t: 3, team: 'B', name: 'small-3', gpus: 1, dur: 10, ckpt: true }] },
+  { name: '4. Gang job: all or nothing', queue: 'best', preempt: 'reclaim',
+    desc: 'A 4-GPU job needs all four at once. With only 2 free it waits instead of starting half, and starts when capacity frees.',
+    script: [{ t: 1, team: 'A', name: 'serve-1', gpus: 6, dur: 80, ckpt: false }, { t: 1, team: 'B', name: 'train-1', gpus: 6, dur: 80, ckpt: true }, { t: 1, team: 'C', name: 'research-1', gpus: 2, dur: 12, ckpt: true }, { t: 2, team: 'C', name: 'research-gang', gpus: 4, dur: 20, ckpt: true }] },
+  { name: '5. Priority preemption (batch vs inference)', queue: 'best', preempt: 'priority',
+    desc: 'A high-priority inference job is above its quota. With priority preemption on, it can evict lower-priority batch jobs even when it has to borrow.',
+    script: [{ t: 1, team: 'B', name: 'train-1', gpus: 6, dur: 60, ckpt: true }, { t: 1, team: 'C', name: 'research-1', gpus: 4, dur: 60, ckpt: true }, { t: 1, team: 'A', name: 'serve-1', gpus: 4, dur: 60, ckpt: false }, { t: 8, team: 'A', name: 'serve-2', gpus: 4, dur: 60, ckpt: false }] }
+];
+const qTeam = id => Q.teams.find(t => t.id === id);
+const qRun = () => Q.jobs.filter(j => j.state === 'running');
+const qUsed = () => qRun().reduce((s, j) => s + j.gpus, 0);
+const qUse = id => qRun().filter(j => j.team === id).reduce((s, j) => s + j.gpus, 0);
+function qLog(m, l) { Q.log.unshift({ t: 't' + Q.t, m, l: l || '' }); if (Q.log.length > 200) Q.log.pop(); }
+function qReset() {
+  Q.t = 0; Q.jobs = []; Q.slots = Array(Q.total).fill(null); Q.log = []; Q.evictions = 0; Q.lost = 0; Q.outages = 0; Q.waits = []; Q.nextId = 1; Q.running = false;
+  Q.script = QS[Q.scen].script.map(s => ({ ...s, done: false }));
+  qLog('Loaded: ' + QS[Q.scen].name + '. One tick is one minute.');
+}
+function qSubmit(s) {
+  const j = { id: Q.nextId++, team: s.team, name: s.name, gpus: s.gpus, dur: s.dur, remaining: s.dur, ckpt: s.ckpt, prio: qTeam(s.team).prio, state: 'pending', sub: Q.t, first: null };
+  Q.jobs.push(j); qLog(s.name + ' submitted by ' + qTeam(s.team).name + ' (' + s.gpus + ' GPU' + (s.gpus > 1 ? 's' : '') + ')');
+}
+function qStart(j) {
+  j.state = 'running'; j.start = Q.t;
+  let k = 0; for (let i = 0; i < Q.total && k < j.gpus; i++) if (Q.slots[i] == null) { Q.slots[i] = j.id; k++; }
+  if (j.first == null) { j.first = Q.t; Q.waits.push(Q.t - j.sub); }
+  qLog(j.name + ' admitted on ' + j.gpus + ' GPU' + (j.gpus > 1 ? 's' : ''), 'ok');
+}
+function qStop(j) { Q.slots = Q.slots.map(s => s === j.id ? null : s); }
+function qEvict(j, why) {
+  qStop(j); j.state = 'pending';
+  if (j.team === 'A') { Q.outages++; qLog(j.name + ' EVICTED (' + why + '): inference service interrupted', 'crit'); }
+  else if (j.ckpt) { j.remaining = Math.min(j.dur, j.remaining + 3); Q.lost += 3 * j.gpus; qLog(j.name + ' evicted (' + why + '). Checkpointed: about 3 min of work lost, resumes from checkpoint.', 'warn'); }
+  else { const done = j.dur - j.remaining; Q.lost += done * j.gpus; j.remaining = j.dur; qLog(j.name + ' evicted (' + why + '). NO checkpoint: ' + done + ' min of work lost, restarts from zero.', 'crit'); }
+  Q.evictions++;
+}
+function qVictims(job, borrowing) {
+  let free = Q.total - qUsed(); const victims = []; const sim = qRun().slice(); const use = {};
+  Q.teams.forEach(t => use[t.id] = qUse(t.id));
+  while (free < job.gpus) {
+    let v = null;
+    const over = sim.filter(j => j.team !== job.team && use[j.team] > qTeam(j.team).quota);
+    if (!borrowing && over.length) v = over.sort((a, b) => b.start - a.start)[0];
+    if (!v && Q.preempt === 'priority') { const low = sim.filter(j => j.prio < job.prio); if (low.length) v = low.sort((a, b) => b.start - a.start)[0]; }
+    if (!v) return null;
+    victims.push(v); sim.splice(sim.indexOf(v), 1); use[v.team] -= v.gpus; free += v.gpus;
+  }
+  return victims;
+}
+function qTryAdmit(job) {
+  const team = qTeam(job.team);
+  const borrowing = qUse(team.id) + job.gpus > team.quota;
+  if (borrowing && !Q.borrow) return false;
+  if (Q.total - qUsed() >= job.gpus) { qStart(job); return true; }
+  if (Q.preempt === 'none') return false;
+  const v = qVictims(job, borrowing);
+  if (!v) return false;
+  v.forEach(x => qEvict(x, borrowing ? 'preempted by higher priority ' + job.name : 'quota reclaimed by ' + qTeam(job.team).name));
+  qStart(job); return true;
+}
+function qAdmit() {
+  for (let pass = 0; pass < 12; pass++) {
+    let any = false;
+    for (const team of Q.teams.slice().sort((a, b) => b.prio - a.prio)) {
+      const queue = Q.jobs.filter(j => j.team === team.id && j.state === 'pending').sort((a, b) => a.sub - b.sub || a.id - b.id);
+      for (const j of queue) {
+        if (qTryAdmit(j)) { any = true; continue; }
+        if (Q.queue === 'strict') break;
+      }
+    }
+    if (!any) break;
+  }
+}
+function qTick() {
+  Q.t++;
+  Q.script.forEach(s => { if (!s.done && s.t === Q.t) { s.done = true; qSubmit(s); } });
+  qRun().forEach(j => { j.remaining--; if (j.remaining <= 0) { j.state = 'done'; qStop(j); qLog(j.name + ' finished', 'ok'); } });
+  qAdmit();
+  qRender();
+  if (!Q.jobs.some(j => j.state !== 'done') && !Q.script.some(s => !s.done)) { Q.running = false; clearTimers(); qRender(); }
+}
+function qBorrowed() {
+  const set = {};
+  Q.teams.forEach(t => { let acc = 0; qRun().filter(j => j.team === t.id).sort((a, b) => a.start - b.start).forEach(j => { acc += j.gpus; if (acc > t.quota) set[j.id] = true; }); });
+  return set;
+}
+function qRender() {
+  const jobById = {}; Q.jobs.forEach(j => jobById[j.id] = j); const bor = qBorrowed();
+  $('q-gpus').innerHTML = Q.slots.map((id, i) => {
+    if (id == null) return '<div class="gpu free"><div class="n">GPU ' + (i + 1) + '</div>free</div>';
+    const j = jobById[id]; return '<div class="gpu ' + qTeam(j.team).cls + (bor[id] ? ' borrowed' : '') + '"><div class="n">GPU ' + (i + 1) + '</div><b>' + esc(j.name) + '</b>' + (bor[id] ? '<br><span class="small">borrowed</span>' : '') + '</div>';
+  }).join('');
+  $('q-teams').innerHTML = Q.teams.map(t => {
+    const u = qUse(t.id), pend = Q.jobs.filter(j => j.team === t.id && j.state === 'pending');
+    const over = Math.max(0, u - t.quota), within = Math.min(u, t.quota);
+    return '<div class="team ' + t.cls + '"><b>' + t.name + '</b> <span class="muted small">priority ' + t.prio + '</span><div class="small">Using ' + u + ' of guaranteed ' + t.quota + (over ? ' (<b>borrowing ' + over + '</b>)' : '') + '</div><div class="bar"><i class="s2" style="width:' + (within / Q.total * 100) + '%"></i><i class="s3" style="width:' + (over / Q.total * 100) + '%"></i></div>' +
+      '<div class="small" style="margin-top:6px">Pending: ' + (pend.length ? '' : 'none') + '</div>' + (pend.length ? '<ul>' + pend.map(j => '<li>' + esc(j.name) + ' (' + j.gpus + ' GPU)' + '</li>').join('') + '</ul>' : '') + '</div>';
+  }).join('');
+  const used = qUsed(), avg = Q.waits.length ? Q.waits.reduce((a, b) => a + b, 0) / Q.waits.length : 0;
+  $('q-metrics').innerHTML = metric('GPUs in use', used + ' / ' + Q.total, fix(used / Q.total * 100, 0) + '% allocated') + metric('Evictions', Q.evictions, Q.outages + ' inference interruptions') + metric('Work lost', Q.lost, 'GPU-minutes') + metric('Average wait', fix(avg, 1), 'minutes to first start') + metric('Time', 't = ' + Q.t, 'minutes');
+  $('q-log').innerHTML = logHtml(Q.log);
+  $('q-run').textContent = Q.running ? 'Pause' : 'Run';
+}
+function modQueues(root) {
+  if (!Q.slots.length) qReset();
+  root.innerHTML = panel('<h2>Queues, quotas and preemption</h2><div class="two"><div><p>Three teams share 16 GPUs. Each has a <b>guaranteed quota</b>. Idle GPUs can be <b>borrowed</b>, and the owner can <b>reclaim</b> them by evicting the borrower. This is the model behind Kueue cohorts, and it follows the priority, quota and preemption ideas published for Google\'s Borg.</p><div class="rule">Decision order when teams collide: guaranteed quota first, then priority, then whether a job can checkpoint, then arrival order.</div></div><div><p id="q-desc" class="muted"></p><p class="small muted">Dashed outline means a job is running on borrowed quota. A tick is one minute.</p></div></div>') +
+    panel('<div class="ctl"><label>Scenario<select id="q-scen">' + QS.map((s, i) => '<option value="' + i + '"' + (i === Q.scen ? ' selected' : '') + '>' + s.name + '</option>').join('') + '</select></label>' +
+      '<label>Queue strategy<select id="q-queue"><option value="best">Best effort: smaller jobs may pass</option><option value="strict">Strict FIFO: head blocks the queue</option></select></label>' +
+      '<label>Preemption<select id="q-pre"><option value="none">None</option><option value="reclaim">Reclaim own quota from borrowers</option><option value="priority">Reclaim, plus evict lower priority</option></select></label>' +
+      '<label class="chk"><input type="checkbox" id="q-borrow"> <span>Allow borrowing idle quota</span></label>' +
+      '<label>Speed<select id="q-speed"><option value="700">Slow</option><option value="350">Normal</option><option value="120">Fast</option></select></label></div>' +
+      '<div class="btns"><button class="btn primary" id="q-run">Run</button><button class="btn" id="q-step">Step</button><button class="btn" id="q-reset">Reset and replay</button></div>' +
+      '<h3 style="margin-top:14px">Submit your own job</h3><div class="ctl"><label>Team<select id="q-s-team">' + Q.teams.map(t => '<option value="' + t.id + '">' + t.name + '</option>').join('') + '</select></label><label>GPUs<input type="number" id="q-s-gpus" min="1" max="16" value="2"></label><label>Minutes<input type="number" id="q-s-dur" min="1" max="200" value="20"></label><label class="chk"><input type="checkbox" id="q-s-ckpt" checked> <span>Can checkpoint</span></label></div><div class="btns"><button class="btn" id="q-submit">Submit job</button></div>') +
+    panel('<h2>GPUs and jobs</h2><div class="metrics" id="q-metrics"></div><div class="gpus" id="q-gpus"></div><div class="three" id="q-teams" style="margin-top:14px"></div>') +
+    '<div class="two">' + panel('<h2>Event log</h2><div class="log" id="q-log" role="log" aria-live="polite"></div>') + panel('<h2>What to learn here</h2><ul class="tight"><li><b>Borrowing</b> keeps GPUs busy, but only works if borrowers can be evicted safely.</li><li><b>Reclaim</b> gives each team a real guarantee. Without it, a quota is only a suggestion.</li><li><b>Checkpointing</b> is the job\'s side of the contract. Compare work lost in scenarios 1 and 2.</li><li><b>Strict FIFO</b> protects big jobs and wastes capacity. <b>Best effort</b> does the reverse.</li><li><b>Gang admission</b> stops a distributed job from holding half its GPUs.</li></ul><div class="quote">Preemptible is a contract between the platform and the ML engineer: the engineer saves checkpoints, and the platform guarantees that quota comes back.</div><p class="small muted" style="margin-top:8px">Simplified: a real scheduler also handles gang timeouts, fair sharing, and graceful termination periods.</p></div>'.replace('<div class="quote">', '<div class="quote">')) + '</div>';
+  $('q-queue').value = Q.queue; $('q-pre').value = Q.preempt; $('q-borrow').checked = Q.borrow; $('q-speed').value = String(Q.speed);
+  $('q-desc').textContent = QS[Q.scen].desc;
+  $('q-scen').addEventListener('change', e => { Q.scen = +e.target.value; Q.queue = QS[Q.scen].queue; Q.preempt = QS[Q.scen].preempt; clearTimers(); qReset(); route(); });
+  $('q-queue').addEventListener('change', e => { Q.queue = e.target.value; });
+  $('q-pre').addEventListener('change', e => { Q.preempt = e.target.value; });
+  $('q-borrow').addEventListener('change', e => { Q.borrow = e.target.checked; });
+  $('q-speed').addEventListener('change', e => { Q.speed = +e.target.value; if (Q.running) { clearTimers(); timers.push(setInterval(qTick, Q.speed)); } });
+  $('q-run').addEventListener('click', () => { if (Q.running) { Q.running = false; clearTimers(); } else { Q.running = true; timers.push(setInterval(qTick, Q.speed)); } qRender(); });
+  $('q-step').addEventListener('click', () => { Q.running = false; clearTimers(); qTick(); });
+  $('q-reset').addEventListener('click', () => { clearTimers(); qReset(); qRender(); });
+  $('q-submit').addEventListener('click', () => { qSubmit({ team: $('q-s-team').value, name: 'manual-' + Q.nextId, gpus: Math.max(1, Math.min(16, +$('q-s-gpus').value || 1)), dur: Math.max(1, +$('q-s-dur').value || 1), ckpt: $('q-s-ckpt').checked }); qAdmit(); qRender(); });
+  if (Q.running) timers.push(setInterval(qTick, Q.speed));
+  qRender();
+}
+
+/* =========================================================
+   2. IDLE GPUs (reservation versus use)
+   ========================================================= */
+const IDLE_TICK = 5;
+function idleDefs() {
+  return [
+    { name: 'notebook-ana', kind: 'notebook', mem: () => 30, util: t => t < 4 ? 60 : 0 },
+    { name: 'vllm-chat', kind: 'service', mem: () => 88, util: t => t % 12 === 0 ? 60 : 3 },
+    { name: 'train-b', kind: 'batch', mem: () => 70, util: () => 95 },
+    { name: 'llm-dev', kind: 'service', mem: () => 20, util: () => 0 },
+    { name: 'embeddings-svc', kind: 'service', mem: () => 35, util: t => 18 + (t % 3) * 3 },
+    { name: 'train-c', kind: 'batch', mem: () => 65, util: () => 90 },
+    { name: 'cuda-check', kind: 'test', mem: () => 1, util: () => 0 },
+    { name: 'notebook-bob', kind: 'notebook', mem: () => 25, util: t => t < 10 ? 0 : (t < 16 ? 70 : 0) }
+  ].map(d => ({ ...d, idle: 0, state: 'allocated', harm: false }));
+}
+const I = { t: 0, max: 36, pods: idleDefs(), pending: [{ name: 'batch-eval', gpus: 1, state: 'pending' }, { name: 'finetune', gpus: 2, state: 'pending' }], free: 0, signal: 'compute', thr: 10, win: 30, exempt: true, auto: false, alloc: 0, used: 0, wait: 0, fp: 0, reclaimed: 0, log: [], speed: 450 };
+function iLog(m, l) { I.log.unshift({ t: (I.t * IDLE_TICK) + 'm', m, l: l || '' }); }
+function iReset() { clearTimers(); Object.assign(I, { t: 0, pods: idleDefs(), pending: [{ name: 'batch-eval', gpus: 1, state: 'pending' }, { name: 'finetune', gpus: 2, state: 'pending' }], free: 0, alloc: 0, used: 0, wait: 0, fp: 0, reclaimed: 0, log: [] }); iLog('Cluster of 8 GPUs, all reserved. Two jobs are waiting.'); }
+function iFlagged(p) { return p.state === 'allocated' && p.idle * IDLE_TICK >= I.win && !(I.exempt && p.kind === 'service'); }
+function iReclaim(p) {
+  p.state = 'reclaimed'; I.free++; I.reclaimed++;
+  let harm = false; for (let k = 1; k <= 12; k++) if (p.util(I.t + k) > 30) harm = true;
+  if (harm) { p.harm = true; I.fp++; iLog(p.name + ' reclaimed, but it would have resumed work soon (false positive)', 'crit'); } else iLog(p.name + ' reclaimed after ' + p.idle * IDLE_TICK + ' idle minutes', 'ok');
+  I.pending.filter(j => j.state === 'pending').forEach(j => { if (I.free >= j.gpus) { I.free -= j.gpus; j.state = 'running'; iLog(j.name + ' started on the freed GPU' + (j.gpus > 1 ? 's' : ''), 'ok'); I.pods.push({ name: j.name, kind: 'batch', mem: () => 60, util: () => 90, idle: 0, state: 'allocated', harm: false }); } });
+}
+function iTick() {
+  if (I.t >= I.max) { clearTimers(); return; }
+  I.t++;
+  I.pods.forEach(p => {
+    if (p.state !== 'allocated') return;
+    const u = p.util(I.t), m = p.mem(I.t);
+    I.alloc += IDLE_TICK / 60; I.used += u / 100 * IDLE_TICK / 60;
+    const sig = I.signal === 'compute' ? u : m;
+    p.idle = sig < I.thr ? p.idle + 1 : 0;
+  });
+  if (I.auto) I.pods.filter(iFlagged).forEach(iReclaim);
+  I.wait += I.pending.filter(j => j.state === 'pending').length;
+  iRender();
+}
+function iRender() {
+  $('i-rows').innerHTML = I.pods.map(p => {
+    const u = p.state === 'allocated' ? p.util(Math.max(1, I.t)) : 0, m = p.state === 'allocated' ? p.mem(I.t) : 0;
+    let st = '<span class="tag idle">Allocated</span>';
+    if (p.state === 'reclaimed') st = '<span class="tag info">Reclaimed' + (p.harm ? ' (wrong call)' : '') + '</span>';
+    else if (iFlagged(p)) st = '<span class="tag crit">Flagged idle</span>';
+    else if (I.exempt && p.kind === 'service' && p.idle * IDLE_TICK >= I.win) st = '<span class="tag warn">Idle but exempt (service)</span>';
+    return '<tr><td class="mono">' + esc(p.name) + '</td><td>' + p.kind + '</td><td class="num">' + m + '%</td><td class="num">' + u + '%</td><td class="num">' + (p.state === 'allocated' ? p.idle * IDLE_TICK : '-') + ' min</td><td>' + st + '</td></tr>';
+  }).join('');
+  const waste = I.alloc ? (1 - I.used / I.alloc) * 100 : 0;
+  $('i-metrics').innerHTML = metric('Allocated GPU-hours', fix(I.alloc, 1), 'reserved by pods') + metric('Actually used', fix(I.used, 1), 'GPU-hours of compute') + metric('Wasted', fix(waste, 0) + '%', 'allocated but not computing') + metric('Jobs waiting', I.pending.filter(j => j.state === 'pending').length, 'wait ticks: ' + I.wait) + metric('Wrong calls', I.fp, I.reclaimed + ' reclaimed in total');
+  $('i-log').innerHTML = logHtml(I.log);
+  $('i-run').textContent = timers.length ? 'Pause' : 'Run';
+  $('i-recl').disabled = !I.pods.some(iFlagged);
+  $('i-time').textContent = 'Time: ' + (I.t * IDLE_TICK) + ' of ' + (I.max * IDLE_TICK) + ' minutes';
+}
+function modIdle(root) {
+  if (!I.log.length) iLog('Cluster of 8 GPUs, all reserved. Two jobs are waiting.');
+  root.innerHTML = panel('<h2>Idle GPUs: reservation is not use</h2><div class="two"><div><p>Kubernetes places pods by what they <b>request</b>, not by what they use. A GPU can be fully reserved while <code class="mono">nvidia-smi</code> shows it idle, and other jobs wait.</p><div class="rule">To free GPUs safely you need the right signal, a sensible time window, and a rule for workloads that look idle but must stay (inference services).</div></div><div><p class="muted">Try this: pick <b>GPU memory</b> as the signal and notice that vLLM never looks idle, because it reserves most memory at startup. Then switch to <b>compute</b>, shorten the window, and watch for wrong calls on the notebooks.</p></div></div>') +
+    panel('<div class="ctl"><label>Idle signal<select id="i-sig"><option value="compute">GPU compute utilization</option><option value="memory">GPU memory used</option></select></label>' +
+      '<label><span>Idle below <b id="i-thr-v"></b>%</span><input type="range" id="i-thr" min="1" max="40"></label>' +
+      '<label><span>For at least <b id="i-win-v"></b> minutes</span><input type="range" id="i-win" min="10" max="90" step="5"></label>' +
+      '<label class="chk"><input type="checkbox" id="i-ex"> <span>Exempt inference services</span></label>' +
+      '<label class="chk"><input type="checkbox" id="i-auto"> <span>Reclaim automatically</span></label></div>' +
+      '<div class="btns"><button class="btn primary" id="i-run">Run</button><button class="btn" id="i-step">Step (5 min)</button><button class="btn" id="i-recl">Reclaim flagged pods</button><button class="btn" id="i-reset">Reset</button></div><p class="small muted" id="i-time" style="margin-top:8px"></p>') +
+    panel('<h2>8 GPUs, 8 pods</h2><div class="metrics" id="i-metrics"></div><div class="scroll"><table><thead><tr><th>Pod</th><th>Kind</th><th class="num">GPU memory</th><th class="num">GPU compute</th><th class="num">Idle for</th><th>Status</th></tr></thead><tbody id="i-rows"></tbody></table></div>') +
+    '<div class="two">' + panel('<h2>Event log</h2><div class="log" id="i-log"></div>') + panel('<h2>What to learn here</h2><ul class="tight"><li><b>nvidia-smi and Kubernetes disagree on purpose.</b> One shows use, the other shows reservation.</li><li><b>Memory is a bad idle signal</b> for inference servers that preallocate their cache. Use compute utilization.</li><li><b>Window length is a trade-off.</b> Short windows free more GPUs and also cause wrong calls.</li><li><b>Exempt services,</b> or the cure takes down an inference endpoint.</li><li><b>Alert first, reclaim second.</b> Start with notifications and an idle timeout for notebooks.</li></ul><div class="quote">Kubernetes allocates by reservation, not use. Measure allocated against used GPU-hours, and set idle rules for each type of workload.</div></div>') + '</div>';
+  $('i-sig').value = I.signal; $('i-thr').value = I.thr; $('i-win').value = I.win; $('i-ex').checked = I.exempt; $('i-auto').checked = I.auto;
+  const sync = () => { $('i-thr-v').textContent = I.thr; $('i-win-v').textContent = I.win; };
+  sync();
+  $('i-sig').addEventListener('change', e => { I.signal = e.target.value; iReset(); iRender(); });
+  $('i-thr').addEventListener('input', e => { I.thr = +e.target.value; sync(); });
+  $('i-win').addEventListener('input', e => { I.win = +e.target.value; sync(); });
+  $('i-ex').addEventListener('change', e => { I.exempt = e.target.checked; iRender(); });
+  $('i-auto').addEventListener('change', e => { I.auto = e.target.checked; });
+  $('i-run').addEventListener('click', () => { if (timers.length) clearTimers(); else timers.push(setInterval(iTick, I.speed)); iRender(); });
+  $('i-step').addEventListener('click', () => { clearTimers(); iTick(); });
+  $('i-recl').addEventListener('click', () => { I.pods.filter(iFlagged).forEach(iReclaim); iRender(); });
+  $('i-reset').addEventListener('click', () => { iReset(); iRender(); });
+  iRender();
+}
+
+/* =========================================================
+   3. FAILURES AND GOODPUT
+   ========================================================= */
+const F = { gpus: 4096, mtbf: 50000, ckpt: 10, ckptTime: 2, async: false, restart: 15, spares: true, repair: 90, sched: 98, days: 30, seed: 7, sim: null };
+function fMtbfMin() { return F.mtbf / F.gpus * 60; }
+function fRestart() { return F.restart + (F.spares ? 0 : F.repair); }
+function fGoodput(I) {
+  const ct = F.async ? F.ckptTime * 0.1 : F.ckptTime;
+  const over = Math.min(1, ct / I), loss = (I / 2 + fRestart()) / fMtbfMin();
+  return Math.max(0, 1 - over) * Math.max(0, 1 - loss) * (F.sched / 100);
+}
+function fOpt() { const ct = F.async ? F.ckptTime * 0.1 : F.ckptTime; return Math.max(1, Math.sqrt(2 * ct * fMtbfMin())); }
+function rng(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function fSimulate() {
+  const r = rng(F.seed), total = F.days * 1440, mt = fMtbfMin(), ct = F.async ? F.ckptTime * 0.1 : F.ckptTime;
+  let t = 0, fails = 0, lost = 0, restarts = 0, marks = [];
+  while (true) {
+    const gap = -Math.log(1 - r()) * mt; t += gap; if (t >= total) break;
+    fails++; const sinceCk = r() * F.ckpt; lost += sinceCk; restarts += fRestart(); t += 0; marks.push(t / total);
+  }
+  const ckpts = total / F.ckpt * ct;
+  const prog = Math.max(0, total - lost - restarts - ckpts);
+  F.sim = { fails, lost, restarts, ckpts, prog, total, marks, goodput: prog / total * (F.sched / 100) };
+  F.seed++;
+}
+function fChart() {
+  const W = matchMedia('(max-width:640px)').matches ? 340 : 480, H = 250, L = 44, R = 12, T = 12, B = 30, X = i => L + (i - 1) / 239 * (W - L - R), Y = g => T + (1 - g) * (H - T - B);
+  let d = ''; for (let i = 1; i <= 240; i++) d += (i === 1 ? 'M' : 'L') + X(i).toFixed(1) + ' ' + Y(fGoodput(i)).toFixed(1);
+  const grid = [0, .25, .5, .75, 1].map(g => '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(g) + '" y2="' + Y(g) + '"/><text x="' + (L - 6) + '" y="' + (Y(g) + 4) + '" text-anchor="end">' + Math.round(g * 100) + '%</text>').join('');
+  const xt = [1, 60, 120, 180, 240].map(i => '<text x="' + X(i) + '" y="' + (H - 8) + '" text-anchor="middle">' + i + ' min</text>').join('');
+  const o = Math.min(240, Math.round(fOpt()));
+  return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Goodput versus checkpoint interval">' + grid + xt + '<path class="ln" d="' + d + '"/><circle class="cur" r="6" cx="' + X(Math.min(240, F.ckpt)) + '" cy="' + Y(fGoodput(Math.min(240, F.ckpt))) + '"/><circle class="opt" r="6" cx="' + X(o) + '" cy="' + Y(fGoodput(o)) + '"/></svg>';
+}
+function fRender() {
+  const gp = fGoodput(F.ckpt), opt = fOpt();
+  $('f-metrics').innerHTML = metric('Cluster interruptions', fix(24 / (fMtbfMin() / 60), 24 / (fMtbfMin() / 60) < 1 ? 3 : 1) + ' / day', 'one every ' + fix(fMtbfMin() / 60, fMtbfMin() / 60 < 10 ? 1 : 0) + ' hours') + metric('Goodput (Scheduling x Runtime)', fix(gp * 100, 1) + '%', 'share of time making real progress') + metric('Best checkpoint interval', fix(opt, 0) + ' min', 'Young\'s approximation for these inputs') + metric('Lost per failure', fix(F.ckpt / 2 + fRestart(), 0) + ' min', 'half an interval plus restart');
+  $('f-chart').innerHTML = fChart();
+  const s = F.sim;
+  $('f-sim').innerHTML = s ? '<div class="metrics">' + metric('Failures in ' + F.days + ' days', s.fails, 'random draw, seed ' + (F.seed - 1)) + metric('Progress', fix(s.prog / s.total * 100, 1) + '%', fix(s.prog / 60, 0) + ' hours of useful work') + metric('Lost to rework', fix(s.lost / 60, 1) + ' h', 'work since last checkpoint') + metric('Restarts and checkpoint writes', fix((s.restarts + s.ckpts) / 60, 1) + ' h', 'overhead') + '</div><div class="fail-strip" aria-label="Failure positions over the run">' + s.marks.slice(0, 400).map((m, i, a) => '<i style="margin-left:calc(' + ((m - (i ? a[i - 1] : 0)) * 100).toFixed(3) + '% - 2px)"></i>').join('') + '</div><p class="small muted" style="margin-top:6px">Each red mark is a failure on the timeline of the run.</p>' : '<p class="muted">Press <b>Simulate a run</b> to draw a random sequence of failures.</p>';
+  ['gpus', 'mtbf', 'ckpt', 'ckptTime', 'restart', 'repair', 'sched', 'days'].forEach(k => { const e = $('f-' + k + '-v'); if (e) e.textContent = F[k].toLocaleString(); });
+}
+function modFail(root) {
+  root.innerHTML = panel('<h2>Failures at scale and goodput</h2><div class="two"><div><p>As a cluster grows, something is always failing. A training job pays for every failure with <b>lost progress since the last checkpoint</b> plus <b>restart time</b>. Checkpointing too rarely wastes work, and too often wastes time writing.</p><div class="rule">Goodput is the share of time spent making real progress. Google defines ML goodput from scheduling, runtime and program efficiency, and AWS HyperPod restarts jobs automatically after replacing faulty nodes.</div></div><div><div class="note">Per-GPU failure time defaults to about 50,000 hours, which I derived from the public Llama 3 figures (419 unexpected interruptions in 54 days across 16,384 GPUs). Your hardware and failure mix will differ, so replace it with your own data.</div></div></div>') +
+    panel('<div class="btns" style="margin-top:0"><span class="small muted" style="align-self:center">Scale presets:</span><button class="btn" data-g="16">16 GPUs</button><button class="btn" data-g="128">128</button><button class="btn" data-g="1024">1,024</button><button class="btn" data-g="4096">4,096</button><button class="btn" data-g="16384">16,384</button></div><div class="ctl" style="margin-top:12px">' +
+      '<label><span>GPUs: <b id="f-gpus-v"></b></span><input type="range" id="f-gpus" min="8" max="16384" step="8"></label>' +
+      '<label><span>Hours between failures, per GPU: <b id="f-mtbf-v"></b></span><input type="range" id="f-mtbf" min="5000" max="200000" step="1000"></label>' +
+      '<label><span>Checkpoint every <b id="f-ckpt-v"></b> min</span><input type="range" id="f-ckpt" min="1" max="240"></label>' +
+      '<label><span>Time to write a checkpoint: <b id="f-ckptTime-v"></b> min</span><input type="range" id="f-ckptTime" min="1" max="20"></label>' +
+      '<label><span>Restart and reload: <b id="f-restart-v"></b> min</span><input type="range" id="f-restart" min="1" max="60"></label>' +
+      '<label><span>Wait for a repair without spares: <b id="f-repair-v"></b> min</span><input type="range" id="f-repair" min="0" max="480" step="10"></label>' +
+      '<label><span>Resources available (scheduling): <b id="f-sched-v"></b>%</span><input type="range" id="f-sched" min="50" max="100"></label>' +
+      '<label><span>Run length: <b id="f-days-v"></b> days</span><input type="range" id="f-days" min="1" max="90"></label>' +
+      '<label class="chk"><input type="checkbox" id="f-spares"> <span>Spare nodes ready to take over</span></label><label class="chk"><input type="checkbox" id="f-async"> <span>Asynchronous checkpoints (about 10% blocking)</span></label></div>') +
+    panel('<div class="metrics" id="f-metrics"></div><div class="two"><div><h3>Goodput versus checkpoint interval</h3><div id="f-chart"></div><p class="small muted">Blue dot: your interval. Green dot: the approximate best interval.</p></div><div><h3>A simulated run</h3><div id="f-sim"></div><div class="btns"><button class="btn primary" id="f-simbtn">Simulate a run</button></div></div></div>') +
+    '<div class="two">' + panel('<h2>What to learn here</h2><ul class="tight"><li><b>Failures scale with size.</b> Ten times the GPUs means ten times the interruptions, so the cost of failure grows faster than the cluster.</li><li><b>There is a best checkpoint interval.</b> Move the slider and watch the curve.</li><li><b>Spare nodes matter.</b> Turning them off makes every failure wait for a repair.</li><li><b>Async checkpoints</b> shift the best interval lower because writing costs less.</li><li><b>Scheduling goodput</b> is separate: GPUs that are not available cost progress too.</li></ul><div class="quote">Treat failure as normal. Set the checkpoint interval from the failure rate, keep spare capacity, and measure goodput, not only utilization.</div>') +
+    panel('<h2>Public reference points</h2><ul class="tight"><li><b>Meta, Llama 3:</b> 54 days on 16,384 H100 GPUs had 466 interruptions (47 planned, 419 unexpected), with effective training time above 90%.</li><li><b>Google:</b> ML goodput combines scheduling, runtime and program goodput, and checkpoint timing and restart time reduce runtime goodput.</li><li><b>AWS HyperPod:</b> health checks, automatic node replacement and auto-resume restart the job, but the training code must checkpoint.</li></ul><p class="small muted">See the last tab for sources.</p>') + '</div>';
+  ['gpus', 'mtbf', 'ckpt', 'ckptTime', 'restart', 'repair', 'sched', 'days'].forEach(k => { const e = $('f-' + k); e.value = F[k]; e.addEventListener('input', () => { F[k] = +e.value; F.sim = null; fRender(); }); });
+  $('f-spares').checked = F.spares; $('f-async').checked = F.async;
+  $('f-spares').addEventListener('change', e => { F.spares = e.target.checked; F.sim = null; fRender(); });
+  $('f-async').addEventListener('change', e => { F.async = e.target.checked; F.sim = null; fRender(); });
+  root.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => { F.gpus = +b.dataset.g; $('f-gpus').value = F.gpus; F.sim = null; fRender(); }));
+  $('f-simbtn').addEventListener('click', () => { fSimulate(); fRender(); });
+  fRender();
+}
+
+/* =========================================================
+   4. INFERENCE MEMORY
+   ========================================================= */
+const MODELS = {
+  m7awq: { name: 'Mistral 7B, AWQ 4-bit', w: 4.0, kv: 128 },
+  m7fp: { name: 'Mistral 7B, fp16', w: 14.5, kv: 128 },
+  l8awq: { name: 'Llama 8B class, AWQ 4-bit', w: 5.7, kv: 128 },
+  q14awq: { name: '14B class, AWQ 4-bit', w: 9.5, kv: 192 },
+  l70awq: { name: 'Llama 3.3 70B, 4-bit', w: 37, kv: 320 },
+  l70fp8: { name: 'Llama 3.3 70B, FP8', w: 66, kv: 320 }
+};
+/* Public specifications: memory in GiB (rounded), bandwidth in GB/s. */
+const CARDS = {
+  rtx4090: { name: 'RTX 4090 (24 GB)', gib: 24, bw: 1008, mig: false },
+  l4: { name: 'L4 (24 GB)', gib: 22.5, bw: 300, mig: false },
+  h100: { name: 'H100 SXM (80 GB)', gib: 79.6, bw: 3350, mig: true },
+  h200: { name: 'H200 SXM (141 GB)', gib: 140, bw: 4800, mig: true }
+};
+const M = { model: 'm7awq', util: 0.85, replicas: 1, len: 2048, card: 'rtx4090', total: 24 };
+function mCalc() {
+  const mo = MODELS[M.model], ctx = 0.4, act = 1.0;
+  const budget = M.util * M.total, kvGiB = budget - mo.w - act;
+  const fits = kvGiB > 0.2, tokens = fits ? kvGiB * 1024 * 1024 / mo.kv : 0;
+  const sumBudget = M.replicas * budget + M.replicas * ctx, ok = sumBudget <= M.total + 0.001;
+  return { mo, budget, kvGiB, fits, tokens, conc: tokens / M.len, sumBudget, ok, ctx, act };
+}
+function mRender() {
+  const c = mCalc();
+  $('m-vals').textContent = 'Memory share per replica: ' + Math.round(M.util * 100) + '%  |  Replicas: ' + M.replicas + '  |  Max length: ' + M.len;
+  const w = c.mo.w / M.total * 100, a = c.act / M.total * 100, kv = Math.max(0, c.kvGiB) / M.total * 100, cx = c.ctx / M.total * 100;
+  const one = '<div class="bar" style="height:22px"><i class="s1" style="width:' + w + '%" title="weights"></i><i class="s3" style="width:' + a + '%" title="activations"></i><i class="s2" style="width:' + kv + '%" title="KV cache"></i><i class="s5" style="width:' + cx + '%" title="CUDA context"></i></div>';
+  $('m-bar').innerHTML = one + '<p class="small muted" style="margin-top:6px">One replica: <span class="tag info">weights ' + fix(c.mo.w) + ' GiB</span> <span class="tag warn">activations ' + fix(c.act) + '</span> <span class="tag ok">KV cache ' + fix(Math.max(0, c.kvGiB)) + '</span> <span class="tag idle">CUDA context ' + fix(c.ctx) + '</span></p>';
+  const tp = 100 / M.replicas;
+  let verdict;
+  if (!c.fits) verdict = '<div class="banner crit">This replica does not start: the model weights and overhead do not fit in the memory share you gave it.</div>';
+  else if (!c.ok) verdict = '<div class="banner crit">' + M.replicas + ' replicas do not fit together: they would need ' + fix(c.sumBudget) + ' GiB of the ' + fix(M.total) + ' GiB card. The extra replicas fail at startup.</div>';
+  else if (M.replicas > 1) verdict = '<div class="banner warn">It fits, but the replicas share one card. ' + (CARDS[M.card].mig ? 'This card supports MIG, which can isolate them. Without it, there' : 'There') + ' is no memory or fault isolation, and each gets roughly ' + fix(tp, 0) + '% of the compute and bandwidth (rule of thumb).</div>';
+  else verdict = '<div class="banner ok">It fits on its own GPU.</div>';
+  $('m-verdict').innerHTML = verdict;
+  $('m-metrics').innerHTML = metric('KV cache per replica', c.fits ? fix(c.kvGiB) + ' GiB' : '0', 'after weights and overhead') + metric('Tokens held in cache', Math.round(c.tokens).toLocaleString(), c.mo.kv + ' KiB per token (estimate)') + metric('Full-length requests at once', fix(c.conc, 0), 'cache tokens / ' + M.len + ' tokens') + metric('Memory claimed on the card', fix(c.sumBudget, 1) + ' GiB', 'of ' + fix(M.total) + ' GiB total') + metric('Speed ceiling, one user', fix(CARDS[M.card].bw / (c.mo.w * 1.074), 0) + ' tokens/s', 'bandwidth / weights; real speed is lower');
+}
+function modMem(root) {
+  root.innerHTML = panel('<h2>Inference memory on one GPU</h2><div class="two"><div><p>Choose a GPU and a model. An inference server like vLLM claims a fixed share of GPU memory at startup: weights, working memory, and the rest as <b>KV cache</b> for concurrent requests. That is why a vLLM pod can show most of its memory used with no load.</p><div class="rule">Memory used is a reservation. KV cache size decides how many requests fit at once.</div></div><div><div class="note">GPU memory and bandwidth are rounded from NVIDIA\'s public specifications. Weights, activation overhead and per-token cache sizes are estimates for planning. Confirm them in your own startup log (it prints the cache size in tokens).</div></div></div>') +
+    panel('<div class="ctl"><label>GPU<select id="m-card">' + Object.keys(CARDS).map(k => '<option value="' + k + '">' + CARDS[k].name + '</option>').join('') + '</select></label><label>Model<select id="m-model">' + Object.keys(MODELS).map(k => '<option value="' + k + '">' + MODELS[k].name + '</option>').join('') + '</select></label>' +
+      '<label><span>GPU memory share (gpu_memory_utilization): <b id="m-util-v"></b></span><input type="range" id="m-util" min="0.2" max="0.95" step="0.05"></label>' +
+      '<label><span>Replicas on this GPU: <b id="m-rep-v"></b></span><input type="range" id="m-rep" min="1" max="4"></label>' +
+      '<label><span>Max model length: <b id="m-len-v"></b></span><input type="range" id="m-len" min="512" max="16384" step="512"></label></div><p class="small muted" id="m-vals" style="margin-top:8px"></p>') +
+    panel('<div id="m-verdict"></div><div class="metrics" id="m-metrics"></div><div id="m-bar"></div>') +
+    panel('<h2>What to learn here</h2><div class="two"><ul class="tight"><li><b>Weights are fixed, cache is what is left.</b> Lower the memory share and the cache shrinks, so fewer requests fit.</li><li><b>fp16 leaves much less room for cache.</b> Quantization frees memory for more requests.</li><li><b>Two replicas need two memory budgets.</b> At 85% each, the second never starts.</li></ul><ul class="tight"><li><b>Sharing is not scaling.</b> Decoding is limited by memory bandwidth, so two replicas on one card do not double throughput.</li><li><b>No isolation.</b> One tenant can starve or crash the other, so use whole GPUs or MIG-capable cards for untrusted tenants.</li><li>One replica with continuous batching usually beats two for the same model.</li></ul></div><div class="quote">An idle vLLM pod can hold most of the GPU memory at zero compute. That is a reservation, not demand, so size by KV cache and measure compute, not memory.</div>');
+  $('m-card').value = M.card; $('m-model').value = M.model; $('m-util').value = M.util; $('m-rep').value = M.replicas; $('m-len').value = M.len;
+  const sync = () => { $('m-util-v').textContent = M.util.toFixed(2); $('m-rep-v').textContent = M.replicas; $('m-len-v').textContent = M.len; mRender(); };
+  $('m-card').addEventListener('change', e => { M.card = e.target.value; M.total = CARDS[M.card].gib; sync(); });
+  $('m-model').addEventListener('change', e => { M.model = e.target.value; sync(); });
+  $('m-util').addEventListener('input', e => { M.util = +e.target.value; sync(); });
+  $('m-rep').addEventListener('input', e => { M.replicas = +e.target.value; sync(); });
+  $('m-len').addEventListener('input', e => { M.len = +e.target.value; sync(); });
+  sync();
+}
+
+/* =========================================================
+   5. COST AND SHOWBACK
+   ========================================================= */
+const C = { price: 2.0, hours: 730, teams: [{ n: 'Inference', a: 4, u: 25 }, { n: 'Training', a: 5, u: 70 }, { n: 'Research', a: 3, u: 20 }, { n: 'Data prep', a: 2, u: 55 }, { n: 'Notebooks', a: 2, u: 10 }], recl: 50, right: 25, burst: 2000, cloud: 4.0, spot: 60 };
+function cCalc() {
+  const alloc = C.teams.reduce((s, t) => s + t.a, 0), used = C.teams.reduce((s, t) => s + t.a * t.u / 100, 0), idle = alloc - used;
+  const base = alloc * C.hours * C.price, burstBase = C.burst * C.cloud, baseline = base + burstBase;
+  const sRecl = idle * C.recl / 100 * C.hours * C.price;
+  const inf = C.teams[0].a, sRight = inf * C.right / 100 * C.hours * C.price;
+  const sSpot = burstBase * C.spot / 100;
+  const tot = sRecl + sRight + sSpot, usedH = used * C.hours;
+  return { alloc, used, idle, base, burstBase, baseline, sRecl, sRight, sSpot, tot, pct: baseline ? tot / baseline * 100 : 0, perUsedBefore: usedH ? base / usedH : 0, usedAfterGpus: used };
+}
+function cRender() {
+  const c = cCalc();
+  $('c-rows').innerHTML = C.teams.map((t, i) => '<tr><td>' + esc(t.n) + '</td><td class="num"><input type="number" min="0" max="64" value="' + t.a + '" data-i="' + i + '" data-k="a" style="width:80px"></td><td class="num"><input type="number" min="0" max="100" value="' + t.u + '" data-i="' + i + '" data-k="u" style="width:80px"></td><td class="num">$' + Math.round(t.a * C.hours * C.price).toLocaleString() + '</td><td class="num">$' + Math.round(t.a * t.u / 100 * C.hours * C.price).toLocaleString() + '</td><td class="num">$' + Math.round(t.a * (1 - t.u / 100) * C.hours * C.price).toLocaleString() + '</td></tr>').join('') +
+    '<tr><td><b>Total</b></td><td class="num"><b>' + c.alloc + '</b></td><td class="num"><b>' + fix(c.used / c.alloc * 100, 0) + '%</b></td><td class="num"><b>$' + Math.round(c.base).toLocaleString() + '</b></td><td class="num"><b>$' + Math.round(c.used * C.hours * C.price).toLocaleString() + '</b></td><td class="num"><b>$' + Math.round(c.idle * C.hours * C.price).toLocaleString() + '</b></td></tr>';
+  $('c-rows').querySelectorAll('input').forEach(e => e.addEventListener('change', () => { C.teams[+e.dataset.i][e.dataset.k] = Math.max(0, +e.value || 0); cRender(); }));
+  const hit = c.pct >= 30;
+  $('c-metrics').innerHTML = metric('Monthly spend, before', '$' + Math.round(c.baseline).toLocaleString(), 'owned GPUs at the internal rate plus cloud burst') + metric('Idle share of GPU-hours', fix(c.idle / c.alloc * 100, 0) + '%', 'allocated but not computing') + metric('Savings from the levers', '$' + Math.round(c.tot).toLocaleString(), fix(c.pct, 0) + '% of monthly spend') + metric('Against an example 30% goal', hit ? 'Reached' : 'Short by ' + fix(30 - c.pct, 0) + ' pts', 'reclaim $' + Math.round(c.sRecl).toLocaleString() + ', right-size $' + Math.round(c.sRight).toLocaleString() + ', spot burst $' + Math.round(c.sSpot).toLocaleString(), '<div class="bar"><i class="' + (hit ? 's2' : 's3') + '" style="width:' + Math.min(100, c.pct / 30 * 100) + '%"></i></div>');
+  ['price', 'recl', 'right', 'burst', 'cloud', 'spot'].forEach(k => { const e = $('c-' + k + '-v'); if (e) e.textContent = C[k]; });
+}
+function modCost(root) {
+  root.innerHTML = panel('<h2>Cost and showback</h2><div class="two"><div><p>Showback means telling each team what its GPUs cost, <b>allocated</b> versus <b>actually used</b>. The gap is waste, and waste is where savings come from, before anyone buys or rents more GPUs.</p><div class="rule">Measure first, then pull levers in order of risk: idle reclaim, right-sizing, then cheaper capacity for work that can be interrupted.</div></div><div><div class="note">Every number here is an example or an assumption: the team table, the price per GPU-hour, the cloud rate and the spot discount. Replace them with your own, and use compute utilization, not memory, for the usage figures.</div></div></div>') +
+    panel('<div class="ctl"><label><span>Internal price per GPU-hour: $<b id="c-price-v"></b></span><input type="range" id="c-price" min="0.5" max="6" step="0.25"></label>' +
+      '<label><span>Idle GPU-hours recovered: <b id="c-recl-v"></b>%</span><input type="range" id="c-recl" min="0" max="100"></label>' +
+      '<label><span>Inference GPUs saved by right-sizing: <b id="c-right-v"></b>%</span><input type="range" id="c-right" min="0" max="60"></label>' +
+      '<label><span>Cloud burst per month: <b id="c-burst-v"></b> GPU-hours</span><input type="range" id="c-burst" min="0" max="10000" step="250"></label>' +
+      '<label><span>Cloud on-demand price: $<b id="c-cloud-v"></b></span><input type="range" id="c-cloud" min="1" max="12" step="0.25"></label>' +
+      '<label><span>Burst moved to spot or preemptible: <b id="c-spot-v"></b>% cheaper</span><input type="range" id="c-spot" min="0" max="80"></label></div>') +
+    panel('<div class="metrics" id="c-metrics"></div><h3>Showback by team, per month (editable)</h3><div class="scroll"><table><thead><tr><th>Team</th><th class="num">GPUs allocated</th><th class="num">Average use %</th><th class="num">Cost allocated</th><th class="num">Cost used</th><th class="num">Cost idle</th></tr></thead><tbody id="c-rows"></tbody></table></div>') +
+    '<div class="two">' + panel('<h2>What to learn here</h2><ul class="tight"><li><b>Charge for allocation, not only use.</b> A reserved idle GPU costs the same as a busy one.</li><li><b>Reclaim and right-size are low risk.</b> They need monitoring and policy, not new hardware.</li><li><b>Spot only fits interruptible work,</b> so it applies to checkpointed training and burst, not inference.</li><li><b>On-prem is the baseline.</b> Burst to the cloud only for what the cluster cannot absorb.</li></ul><div class="quote">Find idle allocations and right-size them first. Then charge each team for the GPU-hours it reserves.</div>') +
+    panel('<h2>Where to place a workload</h2><div class="scroll"><table><thead><tr><th>Workload</th><th>Best place</th><th>Why</th></tr></thead><tbody><tr><td>Steady inference</td><td>On-prem baseline</td><td>Predictable, latency-sensitive, uses reserved capacity</td></tr><tr><td>Checkpointed training burst</td><td>Cloud spot</td><td>Can be interrupted and resumed</td></tr><tr><td>Sensitive data, air-gapped</td><td>On-prem only</td><td>Data cannot leave</td></tr><tr><td>Short experiments</td><td>On-prem queue</td><td>Cheap if idle GPUs exist</td></tr></tbody></table></div>') + '</div>';
+  ['price', 'recl', 'right', 'burst', 'cloud', 'spot'].forEach(k => { const e = $('c-' + k); e.value = C[k]; e.addEventListener('input', () => { C[k] = +e.value; cRender(); }); });
+  cRender();
+}
+
+/* =========================================================
+   6. TENANT ISOLATION
+   ========================================================= */
+const TEN_THREATS = { noisy: 'Noisy neighbor (CPU, memory)', net: 'Network snooping between tenants', secrets: 'Reading another tenant\'s secrets', kernel: 'Container escape reaching other tenants', crd: 'Conflicting cluster-wide objects (CRDs, webhooks)', storage: 'Reading another tenant\'s storage' };
+const TEN = {
+  ns: { name: 'Namespace on shared nodes', cost: 'Lowest cost, highest utilization', r: { noisy: ['ok', 'Quotas and limits keep CPU and memory fair, if you set them.'], net: ['part', 'Safe only with default-deny network policy. Open by default otherwise.'], secrets: ['ok', 'RBAC scopes secrets per namespace.'], kernel: ['fail', 'Tenants share node kernels, so an escape reaches other tenants.'], crd: ['fail', 'Cluster-scoped objects are shared and can conflict.'], storage: ['part', 'Depends on storage classes and credentials, not on the namespace.'] } },
+  nspool: { name: 'Namespace plus dedicated node pool', cost: 'Moderate cost, lower utilization', r: { noisy: ['ok', 'Dedicated nodes remove node-level contention.'], net: ['ok', 'Default-deny policy plus separate nodes.'], secrets: ['ok', 'RBAC scopes secrets per namespace.'], kernel: ['part', 'An escape is limited to that tenant\'s own nodes, but the control plane is shared.'], crd: ['fail', 'Control plane and cluster-scoped objects are still shared.'], storage: ['part', 'Needs separate volumes and credentials.'] } },
+  vc: { name: 'Virtual cluster on shared nodes', cost: 'Low cost, own API server', r: { noisy: ['part', 'Needs quotas on the host cluster.'], net: ['part', 'Needs host network policy as well.'], secrets: ['ok', 'Own API server and secrets store.'], kernel: ['fail', 'Workloads still run on shared node kernels.'], crd: ['ok', 'Each tenant has its own API server, so own CRDs and admin rights.'], storage: ['part', 'Depends on how storage maps to the host.'] } },
+  vcpool: { name: 'Virtual cluster plus dedicated node pool', cost: 'Moderate cost, strong isolation', r: { noisy: ['ok', 'Dedicated nodes plus quotas.'], net: ['ok', 'Own pool and policy.'], secrets: ['ok', 'Own API server.'], kernel: ['part', 'Limited to the tenant\'s nodes.'], crd: ['ok', 'Own API server.'], storage: ['part', 'Needs separate volumes and keys.'] } },
+  dedicated: { name: 'Dedicated cluster per tenant', cost: 'Highest cost, harder to operate at scale', r: { noisy: ['ok', 'Nothing is shared.'], net: ['ok', 'Separate network.'], secrets: ['ok', 'Separate control plane.'], kernel: ['ok', 'Nothing is shared.'], crd: ['ok', 'Separate control plane.'], storage: ['ok', 'Separate storage when provisioned that way.'] } }
+};
+const GPU_THREATS = { mem: 'One tenant takes all GPU memory', fault: 'One tenant\'s crash affects others', fair: 'Fair share of GPU compute', remn: 'Data left in GPU memory between tenants' };
+const GPUS = {
+  ts: { name: 'Time-slicing (no MIG needed)', cost: 'Highest utilization', r: { mem: ['fail', 'No memory isolation: one process can fill the card.'], fault: ['fail', 'Processes share the card, so a fault can hit everyone.'], fair: ['part', 'Turns are shared, but a heavy tenant still dominates.'], remn: ['part', 'Depends on memory being cleared between processes.'] } },
+  mps: { name: 'MPS (no MIG needed)', cost: 'High utilization', r: { mem: ['part', 'Per-client memory limits can be set.'], fault: ['fail', 'Clients share a server process, so a fault can spread.'], fair: ['part', 'Compute limits can be set per client.'], remn: ['part', 'Shared context between clients.'] } },
+  mig: { name: 'MIG (supported cards only)', cost: 'Needs A30, A100, H100 class cards', r: { mem: ['ok', 'Hardware partitions have their own memory.'], fault: ['ok', 'Hardware-level fault isolation between instances.'], fair: ['ok', 'Dedicated compute slices.'], remn: ['ok', 'Memory is partitioned in hardware.'] } },
+  whole: { name: 'Whole GPU per tenant', cost: 'Lowest utilization, simplest', r: { mem: ['ok', 'The tenant owns the card.'], fault: ['ok', 'Only that tenant is affected.'], fair: ['ok', 'No sharing.'], remn: ['ok', 'Cleared between tenants by policy.'] } }
+};
+const X = { ten: 'ns', gpu: 'ts', trust: 'untrusted' };
+function xRender() {
+  const t = TEN[X.ten], g = GPUS[X.gpu], ico = { ok: 'Holds', part: 'Partial', fail: 'Fails' }, tg = { ok: 'ok', part: 'warn', fail: 'crit' };
+  const rows = (th, d) => Object.keys(th).map(k => '<tr><td>' + th[k] + '</td><td><span class="tag ' + tg[d[k][0]] + '">' + ico[d[k][0]] + '</span></td><td>' + d[k][1] + '</td></tr>').join('');
+  $('x-rows').innerHTML = rows(TEN_THREATS, t.r) + rows(GPU_THREATS, g.r);
+  const all = Object.values(t.r).concat(Object.values(g.r)), f = all.filter(x => x[0] === 'fail').length, p = all.filter(x => x[0] === 'part').length;
+  let v, c;
+  if (X.trust === 'untrusted') { if (f) { v = 'Not suitable for untrusted tenants: ' + f + ' threat(s) are not contained.'; c = 'crit'; } else if (p) { v = 'Needs extra controls for untrusted tenants: ' + p + ' threat(s) only partly contained.'; c = 'warn'; } else { v = 'Suitable for untrusted tenants.'; c = 'ok'; } }
+  else { if (f) { v = 'Acceptable for trusted internal teams if you accept ' + f + ' uncontained risk(s) and monitor them.'; c = 'warn'; } else { v = 'Suitable for trusted internal teams.'; c = 'ok'; } }
+  $('x-verdict').innerHTML = '<div class="banner ' + c + '">' + v + '</div><p class="small muted">Cost and utilization: ' + t.cost + '. GPU sharing: ' + g.cost + '.</p>';
+}
+function modIso(root) {
+  root.innerHTML = panel('<h2>Tenant isolation tester</h2><div class="two"><div><p>Isolation has layers: how tenants are separated in Kubernetes, and how they share the GPU. Pick one of each and a trust level, and see which threats are contained.</p><div class="rule">The right level depends on trust. Internal teams can accept sharing. External customers are untrusted, so isolation wins over utilization.</div></div><div><div class="note">General guidance, not a security audit. Confirm each control in your own stack, and treat container-escape risk as real wherever kernels are shared.</div></div></div>') +
+    panel('<div class="ctl"><label>Tenancy model<select id="x-ten">' + Object.keys(TEN).map(k => '<option value="' + k + '">' + TEN[k].name + '</option>').join('') + '</select></label><label>GPU sharing<select id="x-gpu">' + Object.keys(GPUS).map(k => '<option value="' + k + '">' + GPUS[k].name + '</option>').join('') + '</select></label><label>Who are the tenants?<select id="x-trust"><option value="untrusted">Untrusted (external customers)</option><option value="trusted">Trusted (internal teams)</option></select></label></div>') +
+    panel('<div id="x-verdict"></div><div class="scroll"><table><thead><tr><th>Threat</th><th>Result</th><th>Why</th></tr></thead><tbody id="x-rows"></tbody></table></div>') +
+    panel('<h2>What to learn here</h2><div class="two"><ul class="tight"><li><b>Namespaces are not security boundaries</b> against a determined tenant, because kernels and cluster-wide objects are shared.</li><li><b>Dedicated node pools</b> shrink the blast radius without a cluster per customer.</li><li><b>Virtual clusters</b> solve the admin-rights and CRD problem.</li></ul><ul class="tight"><li><b>Without MIG, GPU sharing has no hard isolation.</b> Use whole GPUs for untrusted tenants, and use MIG-capable hardware when customers share GPUs.</li><li>A dedicated cluster per customer is the strongest option and the most expensive to operate.</li></ul></div><div class="quote">Isolation is a trade between isolation and utilization, and the right level depends on how much you trust the tenants.</div>');
+  $('x-ten').value = X.ten; $('x-gpu').value = X.gpu; $('x-trust').value = X.trust;
+  $('x-ten').addEventListener('change', e => { X.ten = e.target.value; xRender(); });
+  $('x-gpu').addEventListener('change', e => { X.gpu = e.target.value; xRender(); });
+  $('x-trust').addEventListener('change', e => { X.trust = e.target.value; xRender(); });
+  xRender();
+}
+
+/* =========================================================
+   7. DRIVER UPGRADE (links to the separate simulator)
+   ========================================================= */
+function modUpg(root) {
+  root.innerHTML = panel('<h2>Driver and CUDA upgrade</h2><p>The rolling upgrade has its own simulator: 16 nodes, pre-flight checks, canary, waves, drains, validation, failures and rollback, with six scenarios.</p><div class="btns"><b>Continue to the next lesson of the course to use it.</b></div>') +
+    panel('<h2>The same ideas, from this lab</h2><ul class="tight"><li><b>Queues and preemption:</b> a drain triggers evictions, so checkpointing decides how much a node upgrade costs.</li><li><b>Idle GPUs:</b> idle nodes are the cheapest place to canary.</li><li><b>Failures and goodput:</b> a failed upgrade is an interruption, so the same spare-capacity logic applies.</li><li><b>Inference memory:</b> warm-up and cache allocation set how long a moved replica is out of service.</li></ul>');
+}
+
+/* =========================================================
+   8. HOW LARGE PLAYERS DO IT (public information only)
+   ========================================================= */
+const link = (u, t) => '<a href="' + u + '" target="_blank" rel="noopener">' + t + '</a>';
+function modPrac(root) {
+  root.innerHTML = panel('<h2>How large operators run GPUs: what is public</h2><div class="note"><b>Important:</b> the internal systems at Google, Anthropic and AWS are not public. This tab uses only what each has published: papers, documentation and an engineering postmortem. Anything else would be guesswork, so none is included. Use these as patterns to copy, not as claims about their internals.</div>') +
+    '<div class="two">' +
+    panel('<h2>Google: priority, quota and preemption (Borg)</h2><ul class="tight"><li>Every job has a priority. Bands, from highest: monitoring, production, batch, best effort.</li><li>Production and non-production work share the same cell, and non-production uses resources that production has reserved but not used.</li><li>A higher-priority task can take resources from a lower-priority one. Tasks can receive a termination signal before being killed.</li><li>Quota gates admission: a job without enough quota is rejected at submission. Higher-priority quota costs more.</li><li>Kubernetes was built on lessons from Borg.</li></ul><p><b>Try it:</b> module 1 (queues and preemption).</p><p class="small muted">Source: ' + link('https://blog.acolyer.org/2015/05/07/large-scale-cluster-management-at-google-with-borg/', 'summary of the Borg paper (2015)') + '</p>') +
+    panel('<h2>Google: goodput for ML training</h2><ul class="tight"><li>ML Productivity Goodput is built from Scheduling, Runtime and Program goodput. The measurement API covers Scheduling and Runtime.</li><li>Failures rise with cluster size, and checkpoint timing and restart time reduce runtime goodput.</li><li>Google reports faster image pulls from container pre-loading (about 29 times for a 16 GB image) and faster job scheduling on GKE as ways to shorten restarts.</li></ul><p><b>Try it:</b> module 3 (failures and goodput).</p><p class="small muted">Source: ' + link('https://cloud.google.com/blog/products/ai-machine-learning/goodput-metric-as-measure-of-ml-productivity', 'Google Cloud blog on ML Goodput') + '</p>') +
+    panel('<h2>AWS: health checks, node replacement, auto-resume</h2><ul class="tight"><li>SageMaker HyperPod uses a health monitoring agent plus basic and deep health checks. Built-in checks include <span class="mono">nvidia-smi</span> for GPUs and connectivity tests for the EFA network adapters.</li><li>With automatic recovery, faulty nodes are rebooted or replaced without manual work. Faulty nodes are marked for drain and replaced once their jobs exit.</li><li>Auto-resume restarts the job after replacement. The training code still has to checkpoint and load the latest checkpoint.</li></ul><p><b>Try it:</b> module 3 (spare nodes and restart time) and the upgrade simulator (validate before a node takes work).</p><p class="small muted">Source: ' + link('https://docs.aws.amazon.com/sagemaker/latest/dg/sagemaker-hyperpod-resiliency-slurm-auto-resume.html', 'AWS documentation: automatic node recovery and auto-resume') + '</p>') +
+    panel('<h2>Anthropic: lessons from a public postmortem</h2><ul class="tight"><li>Anthropic says it serves Claude on AWS Trainium, NVIDIA GPUs and Google TPUs.</li><li>Its September 2025 postmortem described three issues: a request-routing error, an output corruption bug from a TPU misconfiguration, and a compiler bug triggered by a sampling change.</li><li>It said its evaluations missed the degradation, and announced more sensitive evaluations, continuous quality checks on production systems, and faster debugging tools that protect user privacy.</li></ul><p><b>Pattern to copy:</b> validate with real workload quality, not only infrastructure health, and make sure a canary covers every hardware type. Try it in the upgrade simulator, scenario 3.</p><p class="small muted">Source: ' + link('https://www.anthropic.com/engineering/a-postmortem-of-three-recent-issues', 'Anthropic engineering: a postmortem of three recent issues') + '. Anthropic\'s internal GPU scheduling is not described there.</p>') + '</div>' +
+    panel('<h2>One more public data point: Meta, Llama 3</h2><p>Meta published the failure record of a 54-day training run on 16,384 H100 GPUs: 466 job interruptions, 47 planned and 419 unexpected, with GPU and GPU-memory faults the largest category, and effective training time above 90%. It is the clearest public evidence that failure handling is part of normal operation at scale.</p><p class="small muted">Sources: ' + link('https://arxiv.org/pdf/2407.21783', 'The Llama 3 Herd of Models (paper)') + ' and ' + link('https://www.tomshardware.com/tech-industry/artificial-intelligence/faulty-nvidia-h100-gpus-and-hbm3-memory-caused-half-of-the-failures-during-llama-3-training-one-failure-every-three-hours-for-metas-16384-gpu-training-cluster', 'Tom\'s Hardware summary') + '</p>') +
+    panel('<h2>What to take from all of them, for a small cluster</h2><div class="scroll"><table><thead><tr><th>Public pattern</th><th>Copy it by</th></tr></thead><tbody><tr><td>Priority bands and quota-gated admission</td><td>Kueue priority classes and per-team quotas in one cohort</td></tr><tr><td>Non-production fills reserved-but-unused capacity</td><td>Allow borrowing, with reclaim so owners get their GPUs back</td></tr><tr><td>Signal before kill</td><td>Checkpoint on SIGTERM and set a real grace period</td></tr><tr><td>Measure goodput, not only utilization</td><td>Track allocated versus used GPU-hours and time lost to restarts</td></tr><tr><td>Health checks, replace faulty nodes automatically</td><td>DCGM and Xid alerts, cordon on fault, spare capacity</td></tr><tr><td>Validate real quality, cover every hardware type</td><td>Canary in each kernel and hardware group; run a real model test before uncordon</td></tr></tbody></table></div><div class="quote">Their internals are not public, but the patterns they publish can be copied on a small cluster.</div>');
+}
+
+route();
+</script>
+
+<script>
+/* Course frame: report this page's height and follow the course theme. */
+(function(){
+  if(parent===window)return;
+  function send(){parent.postMessage({lab:1,height:Math.ceil(document.body.getBoundingClientRect().height)+4},"*");}
+  new ResizeObserver(send).observe(document.body);addEventListener("load",send);
+  addEventListener("message",function(e){if(e.source!==parent||!e.data||!("labTheme" in e.data))return;
+    if(e.data.labTheme)document.documentElement.dataset.theme=e.data.labTheme;else delete document.documentElement.dataset.theme;});
+})();
+</script>
+</body></html>

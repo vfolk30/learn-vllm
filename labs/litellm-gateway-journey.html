@@ -1,0 +1,349 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>LiteLLM Gateway Journey</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#f7f6f2; --fg:#1d2327; --muted:#5d676d; --line:#aab3b8; --card:#ffffff; --soft:#ecebe4;
+  --accent:#1f5fbf; --warn:#c2410c; --ok:#17794a; --acc-bg:#e3ecfa; --ok-bg:#dcf1e6; --warn-bg:#fbe6da;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#14181b; --fg:#e6e9eb; --muted:#9aa5ab; --line:#4a555b; --card:#1d2328; --soft:#242b30;
+    --accent:#6ea8ff; --warn:#ff9558; --ok:#5ed39a; --acc-bg:#1d3556; --ok-bg:#1c4430; --warn-bg:#4a2c1a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14181b; --fg:#e6e9eb; --muted:#9aa5ab; --line:#4a555b; --card:#1d2328; --soft:#242b30;
+  --accent:#6ea8ff; --warn:#ff9558; --ok:#5ed39a; --acc-bg:#1d3556; --ok-bg:#1c4430; --warn-bg:#4a2c1a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,sans-serif;
+  padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1000px;margin:0 auto}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;text-wrap:balance;margin:0}
+h1{font-size:30px;line-height:1.15}
+h2.sec{font-size:21px;margin:36px 0 8px}
+.lead{color:var(--muted);max-width:72ch;margin:8px 0 16px}
+.prompt{display:inline-block;background:var(--card);border:1.5px solid var(--accent);border-radius:10px;padding:7px 14px;font:600 16px "Space Grotesk",Inter,sans-serif;margin:0 8px 10px 0}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tab{border:1.5px solid var(--line);border-radius:999px;padding:4px 14px;font:inherit;font-size:13px;background:var(--bg);color:var(--muted);cursor:pointer}
+.tab.on{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+button.b{font:inherit;font-weight:500;color:var(--fg);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.b:hover:not(:disabled){border-color:var(--accent)}
+button.b:disabled{opacity:.45;cursor:default}
+button.b.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.cnt{color:var(--muted);font-size:13px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:12px}
+.scroll svg{display:block;min-width:820px;width:100%;height:auto}
+svg text{fill:currentColor;font:12px Inter,system-ui,sans-serif}
+svg .b{font-weight:600}
+svg .m{fill:var(--muted)}
+svg .nd{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+svg .nd.on{stroke:var(--accent);stroke-width:3;fill:var(--acc-bg)}
+svg .nd.down{stroke:var(--warn);stroke-width:2.5;stroke-dasharray:5 4;fill:var(--warn-bg)}
+svg .nd.okb{stroke:var(--ok);stroke-width:3;fill:var(--ok-bg)}
+svg .box{fill:none;stroke:var(--line);stroke-width:1.5;stroke-dasharray:6 4}
+svg .ed{stroke:var(--line);stroke-width:1.4;fill:none}
+svg .ed.on{stroke:var(--accent);stroke-width:3}
+svg .ed.bad{stroke:var(--warn);stroke-width:2.5;stroke-dasharray:5 4}
+svg .ed.dot{stroke-dasharray:4 4}
+svg .mk{fill:var(--line)}
+svg .mkA{fill:var(--accent)}
+svg .tag{font-size:11px;fill:var(--muted)}@media(max-width:640px){svg .tag{font-size:12px}}
+.now{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:8px;padding:12px 16px;margin-bottom:12px}
+.now.bad{border-left-color:var(--warn)}
+.now h2{font-size:19px;margin-bottom:4px}
+.now p{margin:0;max-width:80ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:12px}
+.pan{background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.pan h3{margin:0 0 6px;font:700 15px "Space Grotesk",Inter,sans-serif}
+.box2{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;font-size:13.5px;overflow-wrap:anywhere}
+.lab{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin:8px 0 3px;font-weight:600}
+pre.code{margin:0;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.cfg{font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow-x:auto;margin:0}
+.cfg span{display:block;padding:0 6px;border-radius:4px}
+.cfg span.hl{background:var(--acc-bg);outline:1px solid var(--accent)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+tr.pick td{background:var(--ok-bg);font-weight:600}
+tr.bad td{background:var(--warn-bg)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.fact{background:var(--soft);border-radius:8px;padding:8px 10px}
+.fact b{display:block;font:700 20px "Space Grotesk",Inter,sans-serif;overflow-wrap:anywhere}
+.fact span{color:var(--muted);font-size:12px}
+.tw{overflow-x:auto}
+.note{color:var(--muted);font-size:13.5px;max-width:84ch;margin-top:12px}
+.say{border-left:4px solid var(--accent);background:var(--card);padding:12px 16px;border-radius:0 8px 8px 0;max-width:80ch}
+</style>
+<link rel="stylesheet" href="lab.css">
+
+<div class="wrap">
+<h1>The journey of one prompt through LiteLLM</h1>
+<p class="lead">LiteLLM is a gateway that sits in front of your model servers. Apps talk to it in one format, with one key each. It checks the key and the limits, picks a backend, and records who used what. Here is the same India question, going to a vLLM server, and then two things that can go wrong.</p>
+<div class="prompt">What is the capital of India?</div>
+
+<div class="tabs" id="tabs"></div>
+<div class="ctl">
+  <button class="b" id="back">Back</button>
+  <button class="b" id="next">Next</button>
+  <button class="b" id="play" aria-pressed="false">Play</button>
+  <button class="b" id="reset">Reset</button>
+  <span class="cnt" id="cnt"></span>
+</div>
+
+<div class="scroll">
+<svg class="wide" viewBox="0 0 920 360" role="img" aria-label="Request path through the LiteLLM proxy: client, then five stages inside the proxy (auth, limits, router, translate, log), then one of three backends: two vLLM replicas or a cloud API. A Postgres database stores keys and spend.">
+<defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="mk"/></marker>
+<marker id="arrA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="mkA"/></marker>
+</defs>
+
+<rect class="box" x="144" y="104" width="486" height="138" rx="10"/>
+<text class="b" x="160" y="124">LiteLLM proxy (the gateway)</text>
+
+<line id="e-in" class="ed" x1="110" y1="165" x2="156" y2="165" marker-end="url(#arr)"/>
+<line id="e-out" class="ed" x1="156" y1="190" x2="110" y2="190" marker-end="url(#arr)"/>
+<line class="ed" x1="238" y1="178" x2="250" y2="178" marker-end="url(#arr)"/>
+<line class="ed" x1="332" y1="178" x2="344" y2="178" marker-end="url(#arr)"/>
+<line class="ed" x1="426" y1="178" x2="438" y2="178" marker-end="url(#arr)"/>
+<line class="ed" x1="520" y1="178" x2="532" y2="178" marker-end="url(#arr)"/>
+<line id="e-b1" class="ed" x1="630" y1="160" x2="700" y2="80" marker-end="url(#arr)"/>
+<line id="e-b2" class="ed" x1="630" y1="178" x2="700" y2="178" marker-end="url(#arr)"/>
+<line id="e-b3" class="ed" x1="630" y1="196" x2="700" y2="276" marker-end="url(#arr)"/>
+<line id="e-db" class="ed dot" x1="385" y1="242" x2="385" y2="290" marker-end="url(#arr)"/>
+
+<rect id="n-client" class="nd" x="20" y="150" width="90" height="52" rx="8"/>
+<text class="b" x="65" y="173" text-anchor="middle">Client</text><text class="tag" x="65" y="189" text-anchor="middle">app, agent</text>
+
+<rect id="s-auth" class="nd" x="158" y="148" width="80" height="60" rx="8"/>
+<text class="b" x="198" y="170" text-anchor="middle">1 Auth</text><text class="tag" x="198" y="186" text-anchor="middle">key check</text>
+<rect id="s-limit" class="nd" x="252" y="148" width="80" height="60" rx="8"/>
+<text class="b" x="292" y="170" text-anchor="middle">2 Limits</text><text class="tag" x="292" y="186" text-anchor="middle">RPM, budget</text>
+<rect id="s-router" class="nd" x="346" y="148" width="80" height="60" rx="8"/>
+<text class="b" x="386" y="170" text-anchor="middle">3 Router</text><text class="tag" x="386" y="186" text-anchor="middle">pick backend</text>
+<rect id="s-trans" class="nd" x="440" y="148" width="80" height="60" rx="8"/>
+<text class="b" x="480" y="170" text-anchor="middle">4 Call</text><text class="tag" x="480" y="186" text-anchor="middle">format, send</text>
+<rect id="s-log" class="nd" x="534" y="148" width="80" height="60" rx="8"/>
+<text class="b" x="574" y="170" text-anchor="middle">5 Log</text><text class="tag" x="574" y="186" text-anchor="middle">tokens, spend</text>
+
+<rect id="n-b1" class="nd" x="700" y="50" width="200" height="60" rx="8"/>
+<text class="b" x="800" y="74" text-anchor="middle">vLLM replica 1</text><text class="tag" x="800" y="92" text-anchor="middle">on-prem GPU</text>
+<rect id="n-b2" class="nd" x="700" y="148" width="200" height="60" rx="8"/>
+<text class="b" x="800" y="172" text-anchor="middle">vLLM replica 2</text><text class="tag" x="800" y="190" text-anchor="middle">on-prem, second GPU</text>
+<rect id="n-b3" class="nd" x="700" y="246" width="200" height="60" rx="8"/>
+<text class="b" x="800" y="270" text-anchor="middle">Cloud API</text><text class="tag" x="800" y="288" text-anchor="middle">burst, data leaves the site</text>
+
+<rect id="n-db" class="nd" x="320" y="290" width="130" height="50" rx="8"/>
+<text class="b" x="385" y="311" text-anchor="middle">Postgres</text><text class="tag" x="385" y="327" text-anchor="middle">keys, budgets, spend</text>
+</svg>
+<svg class="phone" viewBox="0 0 362 492" role="img" aria-label="Request path through the LiteLLM proxy: client, then five stages inside the proxy (auth, limits, router, translate, log), then one of three backends: two vLLM replicas or a cloud API. A Postgres database stores keys and spend.">
+<defs><marker id="arr-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="mk"/></marker><marker id="arrA-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="mkA"/></marker></defs>
+<rect class="box" x="10" y="92" width="190" height="314" rx="10"/><text class="b" x="20" y="112">LiteLLM proxy</text>
+<rect id="n-client-m" class="nd" x="55" y="10" width="100" height="46" rx="8"/><text class="b" x="105.0" y="31.0" text-anchor="middle">Client</text><text class="tag" x="105.0" y="46.0" text-anchor="middle">app, agent</text>
+<path id="e-in-m" class="ed" d="M130 56V120" marker-end="url(#arr-m)"/>
+<path id="e-out-m" class="ed" d="M178 122V33H157" marker-end="url(#arr-m)"/>
+<rect id="s-auth-m" class="nd" x="30" y="122" width="130" height="42" rx="8"/><text class="b" x="95.0" y="141.0" text-anchor="middle">1 Auth</text><text class="tag" x="95.0" y="156.0" text-anchor="middle">key check</text>
+<path class="ed" d="M95 164V176" marker-end="url(#arr-m)"/>
+<rect id="s-limit-m" class="nd" x="30" y="178" width="130" height="42" rx="8"/><text class="b" x="95.0" y="197.0" text-anchor="middle">2 Limits</text><text class="tag" x="95.0" y="212.0" text-anchor="middle">rate, budget</text>
+<path class="ed" d="M95 220V232" marker-end="url(#arr-m)"/>
+<rect id="s-router-m" class="nd" x="30" y="234" width="130" height="42" rx="8"/><text class="b" x="95.0" y="253.0" text-anchor="middle">3 Router</text><text class="tag" x="95.0" y="268.0" text-anchor="middle">pick backend</text>
+<path class="ed" d="M95 276V288" marker-end="url(#arr-m)"/>
+<rect id="s-trans-m" class="nd" x="30" y="290" width="130" height="42" rx="8"/><text class="b" x="95.0" y="309.0" text-anchor="middle">4 Call</text><text class="tag" x="95.0" y="324.0" text-anchor="middle">format, send</text>
+<path class="ed" d="M95 332V344" marker-end="url(#arr-m)"/>
+<rect id="s-log-m" class="nd" x="30" y="346" width="130" height="42" rx="8"/><text class="b" x="95.0" y="365.0" text-anchor="middle">5 Log</text><text class="tag" x="95.0" y="380.0" text-anchor="middle">tokens, spend</text>
+<rect id="n-b1-m" class="nd" x="230" y="150" width="126" height="52" rx="8"/><text class="b" x="293.0" y="174.0" text-anchor="middle">vLLM replica 1</text><text class="tag" x="293.0" y="189.0" text-anchor="middle">on-prem GPU</text>
+<path id="e-b1-m" class="ed" d="M200 238L228 176" marker-end="url(#arr-m)"/>
+<rect id="n-b2-m" class="nd" x="230" y="236" width="126" height="52" rx="8"/><text class="b" x="293.0" y="260.0" text-anchor="middle">vLLM replica 2</text><text class="tag" x="293.0" y="275.0" text-anchor="middle">second GPU</text>
+<path id="e-b2-m" class="ed" d="M200 250L228 262" marker-end="url(#arr-m)"/>
+<rect id="n-b3-m" class="nd" x="230" y="322" width="126" height="52" rx="8"/><text class="b" x="293.0" y="346.0" text-anchor="middle">Cloud API</text><text class="tag" x="293.0" y="361.0" text-anchor="middle">data leaves the site</text>
+<path id="e-b3-m" class="ed" d="M200 262L228 348" marker-end="url(#arr-m)"/>
+<path id="e-db-m" class="ed dot" d="M95 406V434" marker-end="url(#arr-m)"/>
+<rect id="n-db-m" class="nd" x="20" y="436" width="150" height="46" rx="8"/><text class="b" x="95.0" y="457.0" text-anchor="middle">Postgres</text><text class="tag" x="95.0" y="472.0" text-anchor="middle">keys, budgets, spend</text>
+</svg>
+</div>
+
+<div class="now" id="nowbox"><h2 id="title"></h2><p id="text"></p></div>
+
+<div class="facts">
+  <div class="fact"><b id="fStatus">-</b><span>answer sent to the client</span></div>
+  <div class="fact"><b id="fBackend">-</b><span>backend that served it</span></div>
+  <div class="fact"><b id="fTok">-</b><span>tokens recorded for billing</span></div>
+</div>
+
+<div class="grid">
+  <div class="pan"><h3>What the proxy sees</h3>
+    <div class="lab" id="f1l"></div><div class="box2"><pre class="code" id="f1"></pre></div>
+    <div class="lab" id="f2l"></div><div class="box2" id="f2l2"><pre class="code" id="f2"></pre></div>
+  </div>
+  <div class="pan"><h3>Decision</h3>
+    <div class="box2" id="dec"></div>
+  </div>
+  <div class="pan"><h3>The settings behind it</h3>
+    <div class="cfg" id="cfg"></div>
+  </div>
+</div>
+
+<h2 class="sec">vLLM directly, or through LiteLLM</h2>
+<div class="tw"><table>
+<thead><tr><th>Question</th><th>Directly to vLLM</th><th>Through LiteLLM</th></tr></thead>
+<tbody>
+<tr><td>Who has a key?</td><td>Everyone shares the one vLLM key</td><td>Each team or app gets its own virtual key</td></tr>
+<tr><td>Who limits traffic?</td><td>Nobody: the engine just queues</td><td>Per-key requests and tokens per minute, and a budget</td></tr>
+<tr><td>What if the server is down?</td><td>The client gets an error</td><td>Retry, then fall back to another backend</td></tr>
+<tr><td>Which model API do apps learn?</td><td>That server's</td><td>One OpenAI-style API for many backends</td></tr>
+<tr><td>Who used what?</td><td>You read /metrics and guess</td><td>Spend per key and per team in the database</td></tr>
+<tr><td>Where do secrets live?</td><td>In every app</td><td>In the gateway only</td></tr>
+<tr><td>New cost</td><td>-</td><td>One more hop, and one more service to secure and run</td></tr>
+</tbody></table></div>
+
+<h2 class="sec">How it differs from Dynamo</h2>
+<p class="lead" style="margin-bottom:0">Dynamo routes inside one model service, between its prefill and decode workers, using the KV cache. LiteLLM routes between whole backends and providers, using keys, limits, cost and health. They sit at different layers and can be used together: LiteLLM in front, then vLLM or Dynamo behind it.</p>
+
+<h2 class="sec">Explain it in one paragraph</h2>
+<p class="say">LiteLLM is an open-source gateway in front of the model backends. Apps send one OpenAI-style request with their own virtual key. The proxy checks the key, applies rate limits and a budget, picks a backend from a list, calls it, retries or falls back if it fails, and records tokens and spend per key and team. For GPU platforms it gives one control point: multi-tenant keys and limits that protect the GPUs, an audit trail, and a policy decision on whether a request may fall back to a cloud API at all. It is also one more hop and one more service to secure. It can call vLLM as an OpenAI-compatible server.</p>
+
+<p class="note">From LiteLLM's documentation: the proxy, virtual keys, budgets and rate limits, the router with retries, cooldown and fallbacks, and spend tracking in a database. Check names and defaults against the version you use. Illustrations, not measurements: the key, team and budget numbers, the router table, the response times, and the two replicas. The token counts (16 prompt, 9 generated, 25 total) are an example. This page is based on the documentation, not on a LiteLLM test run.</p>
+</div>
+
+<script>
+(function(){
+  var CFG=[
+    ["g","general_settings:"],
+    ["g","  master_key: sk-admin-..."],
+    ["g","  database_url: postgresql://..."],
+    ["m","model_list:"],
+    ["m","  - model_name: vllm-learn"],
+    ["m","    litellm_params:"],
+    ["m","      model: openai/vllm-learn"],
+    ["m","      api_base: http://vllm-1:8000/v1"],
+    ["m","      api_key: os.environ/VLLM_API_KEY"],
+    ["m","  - model_name: vllm-learn   # replica 2"],
+    ["m","  - model_name: cloud-burst  # cloud API"],
+    ["r","router_settings:"],
+    ["r","  num_retries: 2"],
+    ["r","  fallbacks: [{\"vllm-learn\": [\"cloud-burst\"]}]"],
+    ["k","# a virtual key, made with /key/generate:"],
+    ["k","#   models: [vllm-learn]   max_budget: 10"],
+    ["k","#   rpm_limit: 60         tpm_limit: 20000"]
+  ];
+  function cfg(hl){return CFG.map(function(l){return '<span'+(hl.indexOf(l[0])>=0?' class="hl"':'')+'>'+l[1].replace(/&/g,"&amp;").replace(/</g,"&lt;")+'</span>';}).join("");}
+  var REQ='POST /v1/chat/completions\nAuthorization: Bearer sk-teamA-...\n{ "model": "vllm-learn",\n  "messages": [{"role":"user",\n    "content":"What is the capital of India?"}] }';
+  function tbl(head,rows,pick,bad){
+    var h='<table><thead><tr>'+head.map(function(x){return '<th>'+x+'</th>';}).join("")+'</tr></thead><tbody>';
+    rows.forEach(function(r,n){h+='<tr'+(n===pick?' class="pick"':(bad&&bad.indexOf(n)>=0?' class="bad"':''))+'>'+r.map(function(c){return '<td>'+c+'</td>';}).join("")+'</tr>';});
+    return h+'</tbody></table><div style="color:var(--muted);font-size:12px;margin-top:6px">Illustrative numbers.</div>';
+  }
+  var N="<span style=\"color:var(--muted)\">nothing to decide in this step</span>";
+  var S=[
+   // ---- normal
+   {tab:0,t:"1. The client calls the gateway, not the GPU",x:"The app sends a normal OpenAI-style request to the LiteLLM address, with its own virtual key. The model name \"vllm-learn\" is a name the gateway knows, not a server address. The app does not know where the model runs.",
+    on:["n-client","e-in"],f:["Request",REQ,"",""],dec:N,cfg:["m"],st:["-","-","-"]},
+   {tab:0,t:"2. Stage 1: who is this?",x:"The proxy looks up the key, normally from a copy in memory backed by the database. It finds that this key belongs to team A, may use the model vllm-learn, and is switched on. An unknown or revoked key stops here with a 401 and the GPU never hears about it. This key is separate from the key vLLM itself needs.",
+    on:["s-auth","n-db","e-db"],f:["Key lookup","sk-teamA-... : team A, models [vllm-learn], active","",""],
+    dec:tbl(["Check","Result"],[["Key exists","yes"],["Key active","yes"],["Model allowed","yes: vllm-learn"]],-1),cfg:["g","k"],st:["-","-","-"]},
+   {tab:0,t:"3. Stage 2: is this key within its limits?",x:"The proxy checks requests and tokens per minute and the money or token budget of the key (and of its team, if set). Within limits, the request goes on. This is where a noisy team is stopped before it can fill the GPU's cache.",
+    on:["s-limit","n-db","e-db"],f:["Limits for this key","60 requests/min, 20,000 tokens/min, budget 10.00","",""],
+    dec:tbl(["Limit","Used / allowed","OK"],[["Requests per minute","3 / 60","yes"],["Tokens per minute","410 / 20,000","yes"],["Budget","2.10 / 10.00","yes"]],-1),cfg:["k"],st:["-","-","-"]},
+   {tab:0,t:"4. Stage 3: the router picks a backend",x:"\"vllm-learn\" can map to several deployments with the same model name: two vLLM replicas. The router picks one by its routing strategy (for example a random shuffle, the least busy, or the lowest latency), skipping any in cooldown after recent failures. The cloud API is not in this group: it is only a fallback.",
+    on:["s-router","e-b1"],f:["Group \"vllm-learn\"","replica 1, replica 2","",""],
+    dec:tbl(["Backend","Healthy","In flight","Pick"],[["vLLM replica 1","yes","4","chosen"],["vLLM replica 2","yes","6","-"]],0),cfg:["m","r"],st:["-","-","-"]},
+   {tab:0,t:"5. Stage 4: convert and call the backend",x:"The proxy turns the request into what that backend expects. vLLM already speaks the OpenAI format, so this is nearly a copy: the model name becomes the vLLM served name, the address is the api_base, and the vLLM key is added. For other providers the same step would convert to their own formats. The vLLM server's /v1 needs a key, so the gateway holds that key and the apps never see it.",
+    on:["s-trans","e-b1","n-b1"],f:["Sent to vLLM replica 1","POST http://vllm-1:8000/v1/chat/completions\nAuthorization: Bearer <vLLM key>\nmodel: vllm-learn","",""],
+    dec:N,cfg:["m"],st:["-","-","-"]},
+   {tab:0,t:"6. vLLM answers, the proxy passes it back",x:"vLLM runs the prefill and decode steps you already know: 16 prompt tokens in, 9 tokens out. The proxy hands the answer to the client, token by token if the client asked for streaming, in the same OpenAI format. The client cannot tell which replica answered.",
+    on:["n-b1","e-b1","s-trans","e-out","n-client"],f:["Answer","The capital of India is New Delhi.","Usage reported by vLLM","prompt_tokens 16, completion_tokens 9, total 25"],
+    dec:N,cfg:[],st:["200 OK","vLLM replica 1","25"]},
+   {tab:0,t:"7. Stage 5: log the usage and the spend",x:"The proxy writes a record: who (key, team), which model and backend, how many tokens, how long it took, and the cost. Cost comes from a price per token, which for your own GPUs is a number you choose, for example from the hardware cost. It also updates the budget and can send the record to a tracing tool. Later, \"who used the GPUs\" is a query, not guesswork.",
+    on:["s-log","n-db","e-db"],f:["Spend record","key sk-teamA, model vllm-learn, replica 1, 16+9 tokens, 0.9 s","",""],
+    dec:tbl(["Key","Spend before","This request","After"],[["sk-teamA","2.10","0.0001","2.1001"]],-1),cfg:["g"],st:["200 OK","vLLM replica 1","25"]},
+   // ---- failure
+   {tab:1,t:"8. The same request, but replica 1 is down",x:"Replica 1 has crashed, or is stuck loading the model. Stages 1 to 3 pass as before. The router still picks replica 1, because it has not found out yet.",
+    on:["s-router","e-b1"],dn:["n-b1"],f:["Request",REQ,"",""],
+    dec:tbl(["Backend","Healthy","Pick"],[["vLLM replica 1","unknown, down","chosen"],["vLLM replica 2","yes","-"]],0),cfg:["r"],st:["-","-","-"]},
+   {tab:1,t:"9. The call fails, so the router retries",x:"The call times out or returns an error. With retries configured (here 2), the router tries again, on another deployment of the same group. It also counts the failure: after enough failures, replica 1 goes into cooldown for a while and gets no traffic.",
+    on:["s-trans","e-b2","n-b2"],dn:["n-b1"],bad:["e-b1"],f:["Result from replica 1","timeout after 30 s: retry 1 of 2 on replica 2","",""],
+    dec:tbl(["Backend","Outcome"],[["vLLM replica 1","timeout, failure counted, cooldown"],["vLLM replica 2","retry: success"]],1,[0]),cfg:["r"],st:["-","-","-"]},
+   {tab:1,t:"10. The client still gets a normal answer",x:"The client sees one slow answer and no error. The log shows that replica 2 served it, so the problem is visible to you. This is why the gateway needs health checks and alerts too: it hides failures from users, and you must not hide them from yourself.",
+    on:["s-log","n-b2","e-out","n-client","n-db"],dn:["n-b1"],f:["Answer","The capital of India is New Delhi.","Logged","backend: replica 2, retries: 1, latency 31 s"],
+    dec:N,cfg:["r"],st:["200 OK","vLLM replica 2","25"]},
+   {tab:1,t:"11. Both replicas down: fall back to the cloud, if allowed",x:"If every vLLM deployment fails, the fallbacks setting sends the request to \"cloud-burst\". That is hybrid burst, and it is also a data-leaves-the-site event. In an air-gapped or regulated setup, the right answer may be to allow it for no one, or only for keys marked non-sensitive. The gateway makes that a policy you can write down and audit, not a surprise.",
+    on:["s-router","e-b3","n-b3"],dn:["n-b1","n-b2"],f:["Fallback rule","vllm-learn fails -> cloud-burst","",""],
+    dec:tbl(["Backend","State"],[["vLLM replica 1","down"],["vLLM replica 2","down"],["Cloud API","fallback: used only if policy allows"]],2,[0,1]),cfg:["r"],st:["200 OK","Cloud API","25"],bad2:true},
+   // ---- limits and keys
+   {tab:2,t:"12. A key over its rate limit is stopped at the gateway",x:"Team B sends 200 requests in a minute but its key allows 60. The proxy answers the extra ones with HTTP 429 (too many requests) in stage 2. They never reach vLLM. That protects the GPU's cache. A load test shows how many concurrent users your server handles well, and this limit is where you enforce that number.",
+    on:["s-limit","e-out","n-client","n-db"],bad2:true,f:["Response to the client","429 Too Many Requests\nrate limit reached for this key","",""],
+    dec:tbl(["Limit","Used / allowed","OK"],[["Requests per minute","61 / 60","no: rejected"]],-1,[0]),cfg:["k"],st:["429","none","0"]},
+   {tab:2,t:"13. A key over its budget is stopped too",x:"When the recorded spend for a key reaches its maximum budget, the proxy refuses further requests with a budget error until it is reset or raised. For on-prem GPUs the number is a chargeback value you define, but the mechanism is the same: showback and a hard stop in one place.",
+    on:["s-limit","e-out","n-client","n-db"],bad2:true,f:["Response to the client","error: budget exceeded for this key","",""],
+    dec:tbl(["Limit","Used / allowed","OK"],[["Budget","10.02 / 10.00","no: rejected"]],-1,[0]),cfg:["k"],st:["error","none","0"]},
+   {tab:2,t:"14. Keys are the control surface",x:"An admin, using the master key, creates one virtual key per team or app: which models, which budget, which limits, and an expiry. Revoking a key cuts one tenant off without touching the others or restarting any GPU. The master key is the crown jewel, so keep it out of apps, and keep the proxy's database and admin routes private.",
+    on:["n-db","e-db","s-auth"],f:["Admin action","POST /key/generate\n{ models: [vllm-learn], max_budget: 10,\n  rpm_limit: 60, tpm_limit: 20000 }","",""],
+    dec:N,cfg:["g","k"],st:["-","-","-"]}
+  ];
+  var TABS=["A normal request","A backend fails","Limits and keys"];
+  var i=0,timer=null;
+  function $(id){return document.getElementById(id);}
+  var NODES=["n-client","s-auth","s-limit","s-router","s-trans","s-log","n-b1","n-b2","n-b3","n-db"];
+  var EDS=["e-in","e-out","e-b1","e-b2","e-b3","e-db"];
+  function show(){
+    var s=S[i];
+    $("title").textContent=s.t;$("text").textContent=s.x;
+    $("nowbox").className="now"+(s.bad2||s.dn?" bad":"");
+    NODES.forEach(function(id){
+      var c="nd",m=$(id+"-m");
+      if(s.on.indexOf(id)>=0)c+=" on";
+      if(s.dn&&s.dn.indexOf(id)>=0)c="nd down";
+      $(id).setAttribute("class",c);m.setAttribute("class",c);
+    });
+    EDS.concat(EDS.map(function(x){return x+"-m";})).forEach(function(eid){
+      var el=$(eid),m=eid.slice(-2)==="-m",id=m?eid.slice(0,-2):eid,on=s.on.indexOf(id)>=0,bad=s.bad&&s.bad.indexOf(id)>=0;
+      var base=el.getAttribute("data-base");
+      if(base===null){base=el.getAttribute("class");el.setAttribute("data-base",base);}
+      el.setAttribute("class",base+(bad?" bad":(on?" on":"")));
+      el.setAttribute("marker-end","url(#"+(on&&!bad?"arrA":"arr")+(m?"-m)":")"));
+    });
+    $("f1l").textContent=s.f[0];$("f1").textContent=s.f[1];
+    var has2=!!s.f[2];
+    $("f2l").style.display=has2?"":"none";$("f2l2").style.display=has2?"":"none";
+    $("f2l").textContent=s.f[2]||"";$("f2").textContent=s.f[3]||"";
+    $("dec").innerHTML=s.dec;
+    $("cfg").innerHTML=cfg(s.cfg);
+    $("fStatus").textContent=s.st[0];$("fBackend").textContent=s.st[1];$("fTok").textContent=s.st[2];
+    $("tabs").innerHTML=TABS.map(function(n,k){return '<button class="tab'+(s.tab===k?" on":"")+'" data-k="'+k+'">'+n+'</button>';}).join("");
+    $("cnt").textContent="Step "+(i+1)+" of "+S.length;
+    $("back").disabled=(i===0);$("next").disabled=(i===S.length-1);
+  }
+  function play(on){
+    var b=$("play");
+    if(on&&!timer){if(i===S.length-1)i=0;timer=setInterval(function(){if(i<S.length-1){i++;show();}else play(false);},2600);}
+    if(!on&&timer){clearInterval(timer);timer=null;}
+    b.className="b"+(on?" on":"");b.setAttribute("aria-pressed",on?"true":"false");if(on)show();
+  }
+  $("next").onclick=function(){play(false);if(i<S.length-1){i++;show();}};
+  $("back").onclick=function(){play(false);if(i>0){i--;show();}};
+  $("play").onclick=function(){play(!timer);};
+  $("reset").onclick=function(){play(false);i=0;show();};
+  $("tabs").addEventListener("click",function(e){
+    var b=e.target.closest(".tab");if(!b)return;var k=+b.getAttribute("data-k");
+    for(var n=0;n<S.length;n++){if(S[n].tab===k){play(false);i=n;show();break;}}
+  });
+  show();
+})();
+</script>
+
+<script>
+/* Course frame: report this page's height and follow the course theme. */
+(function(){
+  if(parent===window)return;
+  function send(){parent.postMessage({lab:1,height:Math.ceil(document.body.getBoundingClientRect().height)+4},"*");}
+  new ResizeObserver(send).observe(document.body);addEventListener("load",send);
+  addEventListener("message",function(e){if(e.source!==parent||!e.data||!("labTheme" in e.data))return;
+    if(e.data.labTheme)document.documentElement.dataset.theme=e.data.labTheme;else delete document.documentElement.dataset.theme;});
+})();
+</script>
+</body></html>

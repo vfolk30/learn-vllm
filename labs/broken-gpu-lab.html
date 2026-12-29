@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Broken GPU Lab</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#f7f6f2;--fg:#1d2327;--muted:#5d676d;--line:#aab3b8;--card:#fff;--soft:#ecebe4;--accent:#1f5fbf;--ok:#17794a;--bad:#b3361b;--okbg:#dcf1e6;--badbg:#fbe6da;--accbg:#e3ecfa;--term:#101418;--termfg:#d7e0e6;--termdim:#7f8d96}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14181b;--fg:#e6e9eb;--muted:#9aa5ab;--line:#4a555b;--card:#1d2328;--soft:#242b30;--accent:#6ea8ff;--ok:#5ed39a;--bad:#ff9558;--okbg:#1c4430;--badbg:#4a2c1a;--accbg:#1d3556;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14181b;--fg:#e6e9eb;--muted:#9aa5ab;--line:#4a555b;--card:#1d2328;--soft:#242b30;--accent:#6ea8ff;--ok:#5ed39a;--bad:#ff9558;--okbg:#1c4430;--badbg:#4a2c1a;--accbg:#1d3556;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,sans-serif;margin:0;padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;text-wrap:balance;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1000px;margin:0 auto}
+h1{font-size:30px;line-height:1.15}
+.lead{color:var(--muted);max-width:74ch;margin:8px 0 14px}
+.routine{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px;padding:0;list-style:none;counter-reset:s}
+.routine li{counter-increment:s;background:var(--soft);border-radius:999px;padding:3px 12px;font-size:13px}
+.routine li::before{content:counter(s) ". ";color:var(--muted)}
+.score{color:var(--muted);font-size:13.5px;margin-bottom:8px}
+.score b{color:var(--fg)}
+</style>
+<link rel="stylesheet" href="lab.css">
+<div class="wrap">
+<h1>Broken GPU Lab</h1>
+<p class="lead">You are on call for a shared, air-gapped GPU platform. Each incident is a ticket. Run commands, read what comes back, name the root cause, then choose the fix. The cluster is simulated, but the symptoms and messages follow what you see in real Kubernetes, NVIDIA and vLLM setups.</p>
+<ol class="routine" aria-label="Troubleshooting routine">
+<li>Read the ticket</li><li>Get the pods</li><li>Describe and read Events</li><li>Logs</li><li>Compare healthy and broken</li><li>Change one thing</li><li>Verify</li>
+</ol>
+<div class="score" id="score"></div>
+
+<style>
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.inc{font:inherit;text-align:left;background:var(--card);color:var(--fg);border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;min-width:0;flex:1 1 210px;max-width:100%}
+.inc:hover{border-color:var(--accent)}
+.inc.on{border-color:var(--accent);background:var(--accbg)}
+.inc.done{border-color:var(--ok)}
+.inc b{display:block;font:600 14px "Space Grotesk",Inter,sans-serif}
+.inc span{display:block;color:var(--muted);font-size:12px}
+.inc .st{color:var(--ok);font-weight:600}
+</style>
+<div class="pick" id="pick"></div>
+
+<style>
+.ticket{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:8px;padding:12px 16px;margin-bottom:12px}
+.ticket h2{font-size:20px;margin-bottom:2px}
+.ticket .tag{color:var(--muted);font-size:12.5px;margin-bottom:6px}
+.ticket p{margin:0;max-width:80ch}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:12px;margin-bottom:12px}
+@media (max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+.pan{background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.pan h3{font-size:15px;margin-bottom:6px}
+.cmds{display:flex;flex-direction:column;gap:6px}
+.cmd{font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;text-align:left;background:var(--soft);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;cursor:pointer;overflow-wrap:anywhere}
+.cmd:hover{border-color:var(--accent)}
+.cmd.ran{border-color:var(--accent);background:var(--accbg)}
+.term{background:var(--term);color:var(--termfg);border-radius:8px;padding:10px 12px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;min-height:260px;max-height:420px;overflow:auto}
+.term .p{color:var(--termdim)}
+.term pre{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.term .c{color:#8fd0ff}
+.tin{display:flex;gap:6px;margin-top:8px}
+.tin input{flex:1;min-width:0;font:12px ui-monospace,Menlo,Consolas,monospace;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+button.b{font:inherit;font-weight:500;color:var(--fg);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.b:hover{border-color:var(--accent)}
+button.b.pri{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+button.b:disabled{opacity:.45;cursor:default}
+.hint{color:var(--muted);font-size:13.5px;margin-top:8px}
+</style>
+<div id="inc"></div>
+
+<style>
+.q{background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.q h3{font-size:16px;margin-bottom:6px}
+.opt{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.opt:hover{background:var(--soft)}
+.opt input{margin-top:4px}
+.opt.good{background:var(--okbg);border-color:var(--ok)}
+.opt.wrong{background:var(--badbg);border-color:var(--bad)}
+.fb{margin-top:6px;font-size:13.5px;color:var(--muted)}
+.res{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:12px}
+.res h3{font-size:16px;margin-bottom:6px}
+.res p{margin:0 0 8px;max-width:80ch}
+.say{border-left:4px solid var(--accent);padding:6px 14px;background:var(--soft);border-radius:0 8px 8px 0;max-width:80ch}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+</style>
+
+<div class="note" style="color:var(--muted);font-size:13.5px;max-width:84ch;margin-top:18px">Simulated outputs: host names, versions, numbers, pod names and custom labels (such as driver-wave) are invented for practice, and your cluster's names will differ. The lessons follow real behaviour (scheduler Events, taints, CUDA driver compatibility, vLLM memory budget, NFS exports, RBAC) but check details against your own versions and tools.</div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var INC=[
+{id:"quota",title:"Team B's job never starts",tag:"Queues and quotas · Easy",lvl:"Queues, quota, preemption",
+ ticket:"Team B has 8 GPUs guaranteed. They submitted a 4-GPU training job two hours ago and it is still Pending. Team B says they are not using anything. The cluster has 4 nodes with 4 GPUs each (16 GPUs).",
+ hint:"Describe the pending pod and read the Events. Then ask: who is holding the GPUs, and are they working?",
+ cmds:[
+ ["kubectl get pods -n team-b","NAME         READY   STATUS    RESTARTS   AGE\ntrain-b-0    0/1     Pending   0          2h08m"],
+ ["kubectl describe pod train-b-0 -n team-b | tail -6","Events:\n  Type     Reason            Age   From               Message\n  ----     ------            ----  ----               -------\n  Warning  FailedScheduling  2h    default-scheduler  0/4 nodes are available: 4 Insufficient nvidia.com/gpu.\n                                                      preemption: 0/4 nodes are available: 4 No preemption victims found for incoming pod."],
+ ["kubectl get pods -A -o custom-columns=NS:.metadata.namespace,POD:.metadata.name,GPU:.spec.containers[0].resources.limits.nvidia\\.com/gpu,AGE:.status.startTime | grep -v none","NS       POD             GPU   AGE\nteam-a   notebook-alice  4     9d\nteam-a   notebook-bob    4     12d\nteam-a   sweep-old-1     4     3d\nteam-a   sweep-old-2     4     3d"],
+ ["kubectl exec -n team-a notebook-alice -- nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv","utilization.gpu [%], memory.used [MiB]\n0 %, 4 MiB\n0 %, 4 MiB\n0 %, 4 MiB\n0 %, 4 MiB"],
+ ["kubectl get priorityclass","NAME                      VALUE        GLOBAL-DEFAULT   AGE\nsystem-cluster-critical   2000000000   false            200d\nsystem-node-critical      2000001000   false            200d\nteam-default              0            true             90d"],
+ ["kubectl get resourcequota -A","NAMESPACE   NAME      AGE   REQUEST                        LIMIT\nteam-a      gpu-q     90d   requests.nvidia.com/gpu: 16/16\nteam-b      gpu-q     90d   requests.nvidia.com/gpu: 0/8"]],
+ dx:[["There are not enough GPUs in the cluster: buy more.",0,"The cluster has 16 GPUs and 16 are in use, but by workloads doing nothing. More hardware would fill up the same way."],
+     ["Team A holds all 16 GPUs, mostly idle. Only 8 are their guarantee, and nothing can take back the borrowed ones: all pods have the same priority and there is no queue or preemption policy.",1,"Right. The Events say no preemption victims, the GPUs show 0% utilisation, and everything shares one priority. The guarantee exists only on paper."],
+     ["Team B's job asks for the wrong GPU model.",0,"A wrong GPU model gives a different scheduler message (node affinity or selector mismatch), not 'Insufficient nvidia.com/gpu'."],
+     ["The scheduler has crashed.",0,"A crashed scheduler produces no FailedScheduling events at all. Here it is working and explaining itself."]],
+ fx:[["Delete all of team A's pods right now.",0,"This might destroy real work, and it fixes nothing next time. Fix the policy, and agree the short-term release with the owners."],
+     ["Short term: ask team A to release the idle notebooks. Long term: a queue and quota system with guaranteed and limit quota, borrowing, priority classes, preemption of over-quota work, and idle-GPU reclaim with utilisation reports.",1,"Right: people for the immediate problem, policy for the cause. A guarantee needs a working reclaim path."],
+     ["Raise team B's ResourceQuota to 16.",0,"A ResourceQuota is only a cap. It does not create GPUs and it does not take any back from team A."],
+     ["Restart kube-scheduler.",0,"The scheduler is healthy. A restart changes nothing."]],
+ why:"Allocated is not the same as used. Plain Kubernetes ResourceQuota caps a namespace but cannot queue, borrow or reclaim. A guarantee only means something if over-quota work can be preempted when the owner needs its share back, and if idle reservations are measured.",
+ say:"Team A held all 16 GPUs at 0% utilisation, and nothing could preempt the borrowed ones. Release the idle notebooks with their owners, then add guaranteed and limit quotas, priority classes, preemption of over-quota work and a utilisation report per team."},
+
+{id:"taint",title:"GPU nodes idle, pods Pending",tag:"Kubernetes scheduling · Easy",
+ ticket:"The new 'chat-api' deployment has 2 pods Pending for 20 minutes. The GPU nodes show no GPUs in use.",
+ hint:"Read the Events, then look at the node's taints and at what the deployment says about tolerations.",
+ cmds:[
+ ["kubectl get pods -n inference","NAME                        READY   STATUS    RESTARTS   AGE\nchat-api-5d8c7b9f6-kq2lx    0/1     Pending   0          20m\nchat-api-5d8c7b9f6-tm9vz    0/1     Pending   0          20m"],
+ ["kubectl describe pod chat-api-5d8c7b9f6-kq2lx -n inference | tail -5","Events:\n  Warning  FailedScheduling  20m  default-scheduler  0/3 nodes are available: 1 node(s) had untolerated taint {node-role.kubernetes.io/control-plane: },\n  2 node(s) had untolerated taint {nvidia.com/gpu: present}. preemption: 0/3 nodes are available: 3 Preemption is not helpful for scheduling."],
+ ["kubectl describe node gpu-node-1 | grep -E \"Taints|nvidia.com/gpu\"","Taints:             nvidia.com/gpu=present:NoSchedule\n  nvidia.com/gpu:     4\n  nvidia.com/gpu:     4\n  nvidia.com/gpu     0           0"],
+ ["kubectl get deploy chat-api -n inference -o jsonpath='{.spec.template.spec.tolerations}'","(no output)"],
+ ["kubectl get deploy chat-api -n inference -o jsonpath='{.spec.template.spec.containers[0].resources}'","{\"limits\":{\"nvidia.com/gpu\":\"1\"}}"],
+ ["kubectl get pods -n kube-system | grep -i nvidia","nvidia-device-plugin-daemonset-4fh2k   1/1   Running   0   30d\nnvidia-device-plugin-daemonset-9xk7p   1/1   Running   0   30d"]],
+ dx:[["The NVIDIA driver or device plugin is missing on the nodes.",0,"The node reports 4 allocatable GPUs and the device plugin pods are running. The GPUs are registered."],
+     ["The GPU nodes are tainted to keep other workloads off, and the deployment has no matching toleration.",1,"Right. The Events name the taint, the node has it, and the pod spec shows no tolerations."],
+     ["There are not enough GPUs: all are taken.",0,"Allocated GPUs on the node are 0 of 4."],
+     ["The container image is too large.",0,"An image problem would show ErrImagePull or ContainerCreating, not FailedScheduling."]],
+ fx:[["Add a toleration for the nvidia.com/gpu taint to the pod spec (or an admission policy that adds it automatically to pods requesting GPUs).",1,"Right. It keeps the taint's purpose (GPU nodes are for GPU work) while letting this workload in."],
+     ["Remove the taint from all GPU nodes.",0,"Then ordinary CPU pods fill up the expensive GPU nodes."],
+     ["Cordon the GPU nodes.",0,"Cordoning stops all new scheduling there, which is the opposite of what you need."],
+     ["Reinstall the device plugin.",0,"It works already."]],
+ why:"Taints and tolerations keep general workloads off GPU nodes. A pod that asks for a GPU must also tolerate the taint (or the platform must add the toleration for it). The scheduler's Events usually name the exact reason.",
+ say:"The GPU nodes carry a NoSchedule taint and the deployment has no toleration. Add the toleration, ideally through an admission policy for every pod that requests nvidia.com/gpu, and keep the taint so that CPU workloads stay off the GPU nodes."},
+
+{id:"cuda",title:"Crash loop on one node only",tag:"Driver and CUDA compatibility · Medium",
+ ticket:"This morning the platform team rolled out a new vLLM image (tag v0.9.0-cu126). The pod on gpu-node-3 crash-loops. The same image runs fine on the other nodes.",
+ hint:"Read the pod's logs, then compare the driver on a healthy node with the driver on gpu-node-3.",
+ cmds:[
+ ["kubectl get pods -n inference -o wide","NAME      READY   STATUS             RESTARTS   AGE   NODE\nvllm-0    1/1     Running            0          2h    gpu-node-1\nvllm-1    1/1     Running            0          2h    gpu-node-2\nvllm-2    0/1     CrashLoopBackOff   14         52m   gpu-node-3"],
+ ["kubectl logs vllm-2 -n inference --tail=6","INFO  Initializing a V1 LLM engine\nERROR Engine core initialization failed.\nTraceback (most recent call last):\n  ...\nRuntimeError: CUDA error: CUDA driver version is insufficient for CUDA runtime version"],
+ ["kubectl describe pod vllm-2 -n inference | grep Image:","    Image:  registry.example.com/vllm-openai:v0.9.0-cu126"],
+ ["kubectl exec -n gpu-operator nvidia-driver-daemonset-n1 -- nvidia-smi | head -4","| NVIDIA-SMI 560.35.03     Driver Version: 560.35.03     CUDA Version: 12.6 |"],
+ ["kubectl exec -n gpu-operator nvidia-driver-daemonset-n3 -- nvidia-smi | head -4","| NVIDIA-SMI 535.183.01    Driver Version: 535.183.01    CUDA Version: 12.2 |"],
+ ["kubectl get nodes -L driver-wave   (driver-wave is a custom label your team would define)","NAME        STATUS   ROLES    AGE    VERSION   DRIVER-WAVE\ngpu-node-1   Ready    <none>   200d   v1.30.4   done\ngpu-node-2   Ready    <none>   200d   v1.30.4   done\ngpu-node-3   Ready    <none>   200d   v1.30.4   wave-3 (pending)"]],
+ dx:[["The GPU on gpu-node-3 has failed.",0,"A failed GPU would show Xid errors or a missing device. Here nvidia-smi works and reports a driver."],
+     ["The image's CUDA 12.6 runtime needs a newer driver than gpu-node-3 has (535, up to CUDA 12.2): the driver upgrade wave has not reached that node yet.",1,"Right. The container's CUDA runtime must be supported by the node's driver. The driver is the part you cannot change from inside the container."],
+     ["vLLM needs more GPU memory on that node.",0,"A memory problem gives an out-of-memory or cache-block error, not 'driver version is insufficient'."],
+     ["Python is broken in the image.",0,"The same image works on nodes 1 and 2."]],
+ fx:[["Roll the driver wave to gpu-node-3 (canary, then wave, validate, with a rollback plan). Until then, keep the cu126 pods off that node (node affinity on driver version), or roll the image back.",1,"Right. Match driver and image deliberately, and use affinity or a rollback to avoid a broken in-between state."],
+     ["Set --gpu-memory-utilization lower.",0,"Unrelated to a driver mismatch."],
+     ["Reinstall the NVIDIA device plugin.",0,"The device plugin is not the problem; the driver version is."],
+     ["Set CUDA_VISIBLE_DEVICES=0.",0,"This only chooses which GPU is visible. It does not change driver compatibility."]],
+ why:"The container carries a CUDA runtime, the node carries the driver, and the driver must be new enough for that runtime. Upgrading nodes in waves means some nodes are old for a while, so image rollout must follow driver rollout, or be limited by node labels.",
+ say:"The new image uses CUDA 12.6, but this node still has driver 535, which supports up to 12.2. Finish the driver wave with a canary and a rollback plan, and use node affinity so that the new image runs only on nodes with the new driver."},
+
+{id:"vllm",title:"vLLM will not start",tag:"Inference serving · Easy",
+ ticket:"Someone edited the vllm-learn deployment to 'free up GPU memory for other tests'. Now the new pod exits a minute after starting.",
+ hint:"Read the last lines of the logs, then look at the arguments the deployment actually has.",
+ cmds:[
+ ["kubectl get pods -n llm","NAME                         READY   STATUS             RESTARTS   AGE\nvllm-learn-7c9d8b5f4-p2xqw   0/1     CrashLoopBackOff   4          6m"],
+ ["kubectl logs vllm-learn-7c9d8b5f4-p2xqw -n llm --tail=8","INFO  Loading model weights took 4.00 GiB\nINFO  Memory profiling takes 4.12 seconds\nINFO  the current vLLM instance can use total_gpu_memory (24.00GiB) x gpu_memory_utilization (0.06) = 1.44GiB\nERROR ValueError: No available memory for the cache blocks. Try increasing `gpu_memory_utilization` when initializing the engine."],
+ ["kubectl get deploy vllm-learn -n llm -o jsonpath='{.spec.template.spec.containers[0].args}'","[\"--model\",\"example/chat-7b-awq\",\"--quantization\",\"awq_marlin\",\"--gpu-memory-utilization\",\"0.06\",\"--max-model-len\",\"2048\",\"--served-model-name\",\"vllm-learn\"]"],
+ ["kubectl exec -n llm debug-pod -- nvidia-smi --query-gpu=memory.used,memory.total --format=csv","memory.used [MiB], memory.total [MiB]\n0 MiB, 24576 MiB"],
+ ["kubectl describe pod vllm-learn-7c9d8b5f4-p2xqw -n llm | grep -A3 \"Last State\"","    Last State:     Terminated\n      Reason:       Error\n      Exit Code:    1"]],
+ dx:[["The GPU is faulty or full.",0,"The GPU shows 0 MiB used out of 24,576 MiB. It is empty and healthy."],
+     ["The share is set to 0.06, a typo for 0.60 or 0.85. The budget is about 1.4 GiB, which is less than the 4 GiB the weights alone need, so no memory is left for the KV cache.",1,"Right. Budget = share × GPU memory. Weights come first, and the cache gets what is left."],
+     ["The model is too big for this GPU.",0,"The weights take 4 GiB. It runs fine at a sensible share."],
+     ["The quantisation method is wrong.",0,"awq_marlin loads fine; the log shows the weights loading."]],
+ fx:[["Set --gpu-memory-utilization back to a sensible value (for example 0.85), roll out, and verify the new pod's live command line shows it.",1,"Right. Also keep a note of the baseline settings, and review edits that change memory settings."],
+     ["Set it to 1.0 to be safe.",0,"On the vLLM version in this incident, 1.0 leaves no headroom and risks out-of-memory errors. Newer versions measure free memory themselves and default to 1.0 on NVIDIA GPUs, so check the docs for your version."],
+     ["Switch to a 16-bit model.",0,"That makes the weights about four times larger, so the shortage gets worse."],
+     ["Delete the pod and hope.",0,"The pod will crash again with the same argument."]],
+ why:"The memory budget is share × total GPU memory. Weights and overhead come out first, and the rest becomes the KV cache. If the budget is smaller than the weights, nothing is left, and vLLM refuses to start.",
+ say:"gpu_memory_utilization was 0.06, a budget of about 1.4 GiB for weights of 4 GiB, so nothing was left for the cache. Set it back to 0.85 and check the live command line in the new pod."},
+
+{id:"nfs",title:"Pod stuck ContainerCreating",tag:"Storage (NFS) · Medium",
+ ticket:"A model-serving pod scheduled on the new node gpu-node-4 has been in ContainerCreating for 15 minutes. The same deployment's pods on the older nodes are running.",
+ hint:"Describe the pod and read the mount error, then compare the new node's network with what the NFS server allows.",
+ cmds:[
+ ["kubectl get pods -n inference -o wide","NAME        READY   STATUS              RESTARTS   AGE   NODE\nserve-0     1/1     Running             0          3d    gpu-node-1\nserve-1     1/1     Running             0          3d    gpu-node-2\nserve-2     0/1     ContainerCreating   0          15m   gpu-node-4"],
+ ["kubectl describe pod serve-2 -n inference | tail -4","Events:\n  Warning  FailedMount  2m   kubelet  MountVolume.SetUp failed for volume \"models-nfs\" : mount failed: exit status 32\n  mount.nfs: access denied by server while mounting nfs.example.com:/exports/models"],
+ ["kubectl get pv,pvc -n inference","NAME                          CAPACITY   ACCESS MODES   STATUS   CLAIM\npersistentvolume/models-nfs   2Ti        ROX            Bound    inference/models-pvc\n\nNAME                               STATUS   VOLUME       CAPACITY   ACCESS MODES\npersistentvolumeclaim/models-pvc   Bound    models-nfs   2Ti        ROX"],
+ ["kubectl get nodes -o wide","NAME         STATUS   INTERNAL-IP    \ngpu-node-1   Ready    192.0.2.11\ngpu-node-2   Ready    198.51.100.12\ngpu-node-3   Ready    198.51.100.13\ngpu-node-4   Ready    203.0.113.17"],
+ ["ssh nfs exportfs -v   (storage admin, read-only view)","/exports/models  192.0.2.0/24(ro,sync,root_squash)\n/exports/models  198.51.100.0/24(ro,sync,root_squash)"]],
+ dx:[["The PVC is not bound.",0,"Both the PV and PVC show Bound."],
+     ["The NFS export allows only the old node subnets. gpu-node-4 is in 203.0.113.0/24, so the server denies the mount.",1,"Right. 'Access denied by server' plus a new node on a new subnet points to the export list."],
+     ["The model files are corrupted.",0,"The pod never got far enough to read any file. The mount itself fails."],
+     ["The disk on the node is full.",0,"A full disk gives a different error. This is the server refusing the mount."]],
+ fx:[["Raise a change request to the storage team to add 203.0.113.0/24 to the export, read-only. Meanwhile keep the pod on nodes 1 to 3.",1,"Right. Least privilege and the approval process: add exactly the subnet that needs read access."],
+     ["Export /exports/models to everyone (*) with no_root_squash.",0,"This opens the models share to the whole network. A security problem to solve a routing problem."],
+     ["Delete and recreate the PVC.",0,"The claim is fine. The server refuses the node."],
+     ["Restart the kubelet on gpu-node-4.",0,"The kubelet is doing what it should. The server says no."]],
+ why:"New nodes often sit on new subnets, and NFS exports allow specific networks. The Kubernetes objects can be perfect and the mount still fails. In an approval-driven environment, the fix is a precise change request, not a broad opening.",
+ say:"The storage server allows only the old subnets, and the new node is in 203.0.113.0/24. Request read-only access for that subnet, keep pods off the new node until then, and add the storage exports to the checklist for new nodes."},
+
+{id:"airgap",title:"ImagePullBackOff",tag:"Air-gapped environment · Easy",
+ ticket:"A team deployed a new model server and it is stuck in ImagePullBackOff. Other deployments in the cluster pull their images fine.",
+ hint:"Read the exact image name and the pull error. Then compare it with images the working deployments use.",
+ cmds:[
+ ["kubectl get pods -n llm-new","NAME                    READY   STATUS             RESTARTS   AGE\nvllm-new-6f7d9c-x8bqn   0/1     ImagePullBackOff   0          10m"],
+ ["kubectl describe pod vllm-new-6f7d9c-x8bqn -n llm-new | tail -4","Events:\n  Warning  Failed  9m  kubelet  Failed to pull image \"vllm/vllm-openai:latest\": rpc error: code = Unknown desc = failed to resolve reference \"docker.io/vllm/vllm-openai:latest\":\n  dial tcp: lookup registry-1.docker.io on 10.96.0.10:53: no such host"],
+ ["kubectl get deploy -n inference -o jsonpath='{.items[*].spec.template.spec.containers[0].image}'","registry.example.com/vllm-openai:v0.9.0-cu126 registry.example.com/litellm:v1.5x"],
+ ["kubectl get deploy vllm-new -n llm-new -o jsonpath='{.spec.template.spec.containers[0].image}'","vllm/vllm-openai:latest"],
+ ["kubectl get networkpolicy -A | grep egress","platform   default-deny-egress   <none>   45d"]],
+ dx:[["The node has no disk space for the image.",0,"The error is a DNS lookup of a public registry, not a disk error."],
+     ["The deployment points to a public Docker Hub image, but the cluster is air-gapped: images must come from the internal registry.",1,"Right. The working deployments use registry.example.com. 'No such host' for registry-1.docker.io is exactly an air-gap symptom."],
+     ["The internal registry is down.",0,"Other deployments pull from it fine. This one never asks it."],
+     ["The image tag latest does not exist.",0,"It exists on Docker Hub. The cluster just cannot reach Docker Hub."]],
+ fx:[["Bring the image in through the approved intake process (scan, sign, copy to registry.example.com), then reference it by pinned tag or digest.",1,"Right. It keeps the air-gap, gives you a scanned, traceable image, and avoids the moving ':latest' tag."],
+     ["Open the firewall to Docker Hub for this namespace.",0,"This defeats the air-gap and bypasses supply-chain control."],
+     ["Set imagePullPolicy: Always.",0,"That makes the cluster try the unreachable registry on every start."],
+     ["Add a proxy environment variable to the pod.",0,"The kubelet pulls images, not the pod, and the network policy blocks the route anyway."]],
+ why:"In an air-gapped cluster every image enters through a controlled intake: scan, sign, mirror to the internal registry, then deploy by digest. ':latest' from a public registry is both unreachable and unpredictable.",
+ say:"The image name points to Docker Hub, which this cluster cannot reach. Bring the image into the internal registry through the approved process, pin it by digest, and let a policy reject images from anywhere else."},
+
+{id:"rbac",title:"Jobs fail with Forbidden",tag:"RBAC and access · Easy",
+ ticket:"Team C's pipeline runner can no longer submit training jobs. It worked last week, before the namespace was re-created from a template.",
+ hint:"Read the exact error, then ask Kubernetes what the service account is allowed to do, and what it is bound to.",
+ cmds:[
+ ["kubectl logs deploy/runner -n team-c --tail=3","Error from server (Forbidden): jobs.batch is forbidden: User \"system:serviceaccount:team-c:runner\" cannot create resource \"jobs\" in API group \"batch\" in the namespace \"team-c\""],
+ ["kubectl auth can-i create jobs --as=system:serviceaccount:team-c:runner -n team-c","no"],
+ ["kubectl get rolebinding -n team-c","NAME            ROLE               AGE\nrunner-view     ClusterRole/view   3d"],
+ ["kubectl get clusterrole job-submitter -o yaml | grep -A6 rules","rules:\n- apiGroups: [\"batch\"]\n  resources: [\"jobs\"]\n  verbs: [\"create\", \"get\", \"list\", \"watch\", \"delete\"]"],
+ ["kubectl auth can-i create jobs --as=system:serviceaccount:team-c:runner -n team-a","no"]],
+ dx:[["The Kubernetes API server is down.",0,"The server answered with a clear Forbidden message."],
+     ["The service account is bound only to the read-only 'view' role in its namespace. The binding that allowed creating jobs was lost when the namespace was re-created.",1,"Right. can-i says no, and the only binding is view. A job-submitter ClusterRole exists but is not bound."],
+     ["The job manifest is invalid.",0,"An invalid manifest gives a validation error, not Forbidden."],
+     ["The cluster is out of GPUs.",0,"That would give a Pending job, not a rejected request."]],
+ fx:[["Create a RoleBinding in team-c that binds the runner service account to the existing job-submitter ClusterRole (namespaced, least privilege), and put it in the namespace template.",1,"Right. A RoleBinding to a ClusterRole gives the permissions inside that one namespace only."],
+     ["Bind the runner to cluster-admin.",0,"Far too much access for a pipeline runner."],
+     ["Turn off RBAC for the cluster.",0,"This is not a real option, and it would remove a core control."],
+     ["Run the pipeline as root in the pod.",0,"Pod user has nothing to do with API permissions."]],
+ why:"RBAC answers 'who may do what, where'. A RoleBinding that points at a ClusterRole grants those rights in one namespace only. Check with 'kubectl auth can-i --as', fix with the smallest binding, and fix the template so it does not happen again.",
+ say:"After the namespace was created again, the runner had only the view role. Add a RoleBinding to a job-submitter ClusterRole in this namespace, and update the namespace template. Do not give cluster-admin."},
+
+{id:"idle",title:"The new server gets no work",tag:"Inference gateway · Medium",
+ ticket:"You added a second vLLM server behind the LiteLLM gateway this morning. Users still wait as long as before.",
+ hint:"Compare the two servers. Then read how the gateway knows that they belong together.",
+ cmds:[
+ ["curl -s vllm-a:8000/metrics | grep -E \"num_requests_(running|waiting)\"","vllm:num_requests_running 32\nvllm:num_requests_waiting 21"],
+ ["curl -s vllm-b:8000/metrics | grep -E \"num_requests_(running|waiting)\"","vllm:num_requests_running 0\nvllm:num_requests_waiting 0"],
+ ["curl -s -o /dev/null -w \"%{http_code}\\n\" vllm-b:8000/health","200"],
+ ["kubectl get configmap gateway-config -n llm -o yaml | grep -E \"model_name|api_base\"","      - model_name: vllm-learn\n          api_base: http://vllm-a:8000/v1\n      - model_name: vllm-lern\n          api_base: http://vllm-b:8000/v1"],
+ ["curl -s gateway:4000/v1/models -H \"Authorization: Bearer $KEY\" | jq -r '.data[].id'","vllm-learn\nvllm-lern"]],
+ dx:[["Server B is broken.",0,"Its health check answers 200. It works, but no request reaches it."],
+     ["The names are different: vllm-learn and vllm-lern. The gateway sees two models, and users ask only for the first.",1,"Right. Servers share traffic only if they have exactly the same model_name."],
+     ["The KV cache of server B is too small.",0,"Server B has no requests at all, so its cache is empty."],
+     ["Both servers are full, and you need a third.",0,"Server A has a queue, but server B is doing nothing."]],
+ fx:[["Correct the name to vllm-learn, restart the gateway, and check that server B now has running requests.",1,"Right. Always check the result: the queue on server A should become shorter."],
+     ["Add a third server.",0,"It does not solve the cause. Server B would still be idle."],
+     ["Restart server B.",0,"Server B is healthy. The mistake is in the file of the gateway."],
+     ["Tell all users to ask for vllm-lern.",0,"Then server B would be full and server A idle. One name for both servers lets the gateway share the work."]],
+ why:"The gateway groups servers by model_name. One wrong letter makes a second group that nobody uses, and there is no error message. After you add a server, look at its running requests. A healthy server with no work is also a problem.",
+ say:"The new server was healthy but had no requests. Its model_name had a typing mistake, so the gateway did not put it in the same group. Correct the name, restart the gateway, and check that both servers have running requests."}
+];
+
+var state={cur:0,ran:{},dxDone:{},fxDone:{},solved:{}};
+var hot=window.claude&&window.claude.hot;
+function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!==undefined)e.innerHTML=h;return e;}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function save(){try{if(hot&&hot.snapshot)hot.snapshot(function(){return JSON.parse(JSON.stringify(state));});}catch(e){}}
+
+function renderPick(){
+  var p=document.getElementById("pick");p.innerHTML="";
+  INC.forEach(function(it,i){
+    var b=el("button","inc"+(i===state.cur?" on":"")+(state.solved[it.id]?" done":""));
+    b.type="button";
+    b.innerHTML="<b>"+(i+1)+". "+esc(it.title)+"</b><span>"+esc(it.tag)+"</span>"+(state.solved[it.id]?'<span class="st">Solved</span>':"");
+    b.onclick=function(){state.cur=i;save();render();};
+    p.appendChild(b);
+  });
+  var n=Object.keys(state.solved).length;
+  document.getElementById("score").innerHTML="Solved <b>"+n+" of "+INC.length+"</b>. An incident counts as solved when you pick both the right cause and the right fix.";
+}
+
+function renderInc(){
+  var it=INC[state.cur],root=document.getElementById("inc");root.innerHTML="";
+  var t=el("div","ticket");
+  t.innerHTML="<h2>"+esc(it.title)+"</h2><div class=\"tag\">"+esc(it.tag)+"</div><p>"+esc(it.ticket)+"</p>";
+  root.appendChild(t);
+
+  var cols=el("div","cols");
+  var left=el("div","pan");left.innerHTML="<h3>Commands you can run</h3>";
+  var list=el("div","cmds");
+  var term=el("div","term");term.setAttribute("aria-live","polite");
+  var ran=state.ran[it.id]||(state.ran[it.id]=[]);
+  function addOut(i){
+    var c=it.cmds[i];
+    var pre=el("pre");pre.innerHTML='<span class="p">$ </span><span class="c">'+esc(c[0])+"</span>\n"+esc(c[1]);
+    term.appendChild(pre);term.scrollTop=term.scrollHeight;
+  }
+  it.cmds.forEach(function(c,i){
+    var b=el("button","cmd"+(ran.indexOf(i)>=0?" ran":""));b.type="button";b.textContent=c[0];
+    b.onclick=function(){
+      if(ran.indexOf(i)<0){ran.push(i);}
+      b.className="cmd ran";addOut(i);save();
+    };
+    list.appendChild(b);
+  });
+  left.appendChild(list);
+  var hint=el("div","hint");
+  var hb=el("button","b","Show a hint");hb.type="button";
+  hb.onclick=function(){hint.textContent=it.hint;hb.style.display="none";};
+  hint.appendChild(hb);left.appendChild(hint);
+
+  var right=el("div","pan");right.innerHTML="<h3>Terminal</h3>";
+  if(!ran.length){term.innerHTML='<pre><span class="p">Click a command on the left (or type one below) to run it.</span></pre>';}
+  else{term.innerHTML="";ran.forEach(addOut);}
+  right.appendChild(term);
+  var tin=el("div","tin");
+  var inp=el("input");inp.type="text";inp.id="tin-"+it.id;inp.placeholder="type a command from the list, then Enter";inp.setAttribute("aria-label","Type a command");
+  var go=el("button","b","Run");go.type="button";
+  function norm(s){return s.replace(/\s+/g," ").trim();}
+  function runTyped(){
+    var v=norm(inp.value);if(!v)return;
+    var idx=-1;it.cmds.forEach(function(c,i){if(norm(c[0])===v)idx=i;});
+    if(idx<0){
+      if(term.firstChild&&!ran.length)term.innerHTML="";
+      var pre=el("pre");pre.innerHTML='<span class="p">$ </span><span class="c">'+esc(v)+"</span>\nNot available in this lab. Use one of the commands in the list on the left.";
+      term.appendChild(pre);term.scrollTop=term.scrollHeight;
+    }else{
+      if(ran.indexOf(idx)<0)ran.push(idx);
+      if(ran.length===1&&term.querySelector(".p")&&!term.querySelector(".c"))term.innerHTML="";
+      addOut(idx);
+      var btns=list.children;if(btns[idx])btns[idx].className="cmd ran";save();
+    }
+    inp.value="";
+  }
+  go.onclick=runTyped;inp.onkeydown=function(e){if(e.key==="Enter")runTyped();};
+  tin.appendChild(inp);tin.appendChild(go);right.appendChild(tin);
+  cols.appendChild(left);cols.appendChild(right);root.appendChild(cols);
+
+  root.appendChild(question(it,"dx","What is the root cause?",it.dx));
+  root.appendChild(question(it,"fx","What is the right fix?",it.fx));
+
+  var res=el("div","res");res.id="res";res.style.display=state.solved[it.id]||(state.dxDone[it.id]&&state.fxDone[it.id])?"":"none";
+  res.innerHTML="<h3>Why, and what to do</h3><p>"+esc(it.why)+'</p><div class="say"><b>In short:</b> '+esc(it.say)+"</div>";
+  root.appendChild(res);
+
+  var act=el("div","actions");
+  var nx=el("button","b pri",state.cur<INC.length-1?"Next incident":"Back to the first incident");nx.type="button";
+  nx.onclick=function(){state.cur=(state.cur+1)%INC.length;save();render();window.scrollTo(0,0);};
+  var rs=el("button","b","Reset this incident");rs.type="button";
+  rs.onclick=function(){delete state.ran[it.id];delete state.dxDone[it.id];delete state.fxDone[it.id];delete state.solved[it.id];save();render();};
+  act.appendChild(nx);act.appendChild(rs);root.appendChild(act);
+}
+
+function question(it,key,title,opts){
+  var doneMap=key==="dx"?state.dxDone:state.fxDone;
+  var q=el("div","q");q.appendChild(el("h3","",esc(title)));
+  var name="q-"+it.id+"-"+key,fb=el("div","fb");
+  var done=doneMap[it.id];
+  opts=opts.slice();
+  for(var s=opts.length-1;s>0;s--){var j=Math.floor(Math.random()*(s+1));var tmp=opts[s];opts[s]=opts[j];opts[j]=tmp;}
+  opts.forEach(function(o,i){
+    var lab=el("label","opt");
+    var r=el("input");r.type="radio";r.name=name;r.id=name+"-"+i;
+    lab.appendChild(r);lab.appendChild(el("span","",esc(o[0])));
+    function reveal(){
+      Array.prototype.forEach.call(q.querySelectorAll(".opt"),function(x){x.classList.remove("good","wrong");});
+      lab.classList.add(o[1]?"good":"wrong");
+      fb.textContent=o[2];
+      if(o[1]){
+        doneMap[it.id]=true;
+        if(state.dxDone[it.id]&&state.fxDone[it.id]){state.solved[it.id]=true;var rs=document.getElementById("res");if(rs)rs.style.display="";renderPick();}
+        else{var rs2=document.getElementById("res");if(rs2&&!state.solved[it.id])rs2.style.display="none";}
+        save();
+      }
+    }
+    r.onchange=reveal;
+    q.appendChild(lab);
+    if(done&&o[1]){r.checked=true;lab.classList.add("good");fb.textContent=o[2];}
+  });
+  q.appendChild(fb);return q;
+}
+
+function render(){renderPick();renderInc();}
+function boot(d){
+  if(d&&d.ran){try{state=Object.assign(state,d);}catch(e){}}
+  render();
+}
+if(hot&&hot.ready){hot.ready(function(d){boot(d);});}else{boot(null);}
+})();
+</script>
+<script>
+/* Course frame: report this page's height and follow the course theme. */
+(function(){
+  if(parent===window)return;
+  function send(){parent.postMessage({lab:1,height:Math.ceil(document.body.getBoundingClientRect().height)+4},"*");}
+  new ResizeObserver(send).observe(document.body);addEventListener("load",send);
+  addEventListener("message",function(e){if(e.source!==parent||!e.data||!("labTheme" in e.data))return;
+    if(e.data.labTheme)document.documentElement.dataset.theme=e.data.labTheme;else delete document.documentElement.dataset.theme;});
+})();
+</script>
+</body>
+</html>

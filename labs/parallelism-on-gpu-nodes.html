@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parallelism on GPU nodes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#fff;--fg:#1f1f1e;--mute:#5f5e5a;--line:#dcdad2;--line2:#b9b6ac;--surf:#f6f5f1;--acc-bg:#e6f1fb;--acc-fg:#0c447c;--acc-line:#378add;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1c1b;--fg:#ececea;--mute:#a8a69f;--line:#3a3a38;--line2:#5a5955;--surf:#262625;--acc-bg:#0c447c;--acc-fg:#b5d4f4;--acc-line:#85b7eb;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1c1c1b;--fg:#ececea;--mute:#a8a69f;--line:#3a3a38;--line2:#5a5955;--surf:#262625;--acc-bg:#0c447c;--acc-fg:#b5d4f4;--acc-line:#85b7eb;color-scheme:dark}
+.r-gray{--f:#efefef;--s:#5e5e5e;--t:#444444;--u:#5e5e5e}
+.r-teal{--f:#e1f5ee;--s:#0f6e56;--t:#085041;--u:#0f6e56}
+.r-green{--f:#eaf3de;--s:#3b6d11;--t:#27500a;--u:#3b6d11}
+.r-red{--f:#fcebeb;--s:#a32d2d;--t:#791f1f;--u:#a32d2d}
+.r-amber{--f:#faeeda;--s:#854f0b;--t:#633806;--u:#854f0b}
+.r-purple{--f:#eeedfe;--s:#534ab7;--t:#3c3489;--u:#534ab7}
+.r-coral{--f:#faece7;--s:#993c1d;--t:#712b13;--u:#993c1d}
+.r-pink{--f:#fbeaf0;--s:#993556;--t:#72243e;--u:#993556}
+@media (prefers-color-scheme:dark){
+:root:not([data-theme="light"]) .r-gray{--f:#444444;--s:#b3b3b3;--t:#d1d1d1;--u:#b3b3b3}
+:root:not([data-theme="light"]) .r-teal{--f:#085041;--s:#5dcaa5;--t:#9fe1cb;--u:#5dcaa5}
+:root:not([data-theme="light"]) .r-green{--f:#27500a;--s:#97c459;--t:#c0dd97;--u:#97c459}
+:root:not([data-theme="light"]) .r-red{--f:#791f1f;--s:#f09595;--t:#f7c1c1;--u:#f09595}
+:root:not([data-theme="light"]) .r-amber{--f:#633806;--s:#ef9f27;--t:#fac775;--u:#ef9f27}
+:root:not([data-theme="light"]) .r-purple{--f:#3c3489;--s:#afa9ec;--t:#cecbf6;--u:#afa9ec}
+:root:not([data-theme="light"]) .r-coral{--f:#712b13;--s:#f0997b;--t:#f5c4b3;--u:#f0997b}
+:root:not([data-theme="light"]) .r-pink{--f:#72243e;--s:#ed93b1;--t:#f4c0d1;--u:#ed93b1}
+}
+:root[data-theme="dark"] .r-gray{--f:#444444;--s:#b3b3b3;--t:#d1d1d1;--u:#b3b3b3}
+:root[data-theme="dark"] .r-teal{--f:#085041;--s:#5dcaa5;--t:#9fe1cb;--u:#5dcaa5}
+:root[data-theme="dark"] .r-green{--f:#27500a;--s:#97c459;--t:#c0dd97;--u:#97c459}
+:root[data-theme="dark"] .r-red{--f:#791f1f;--s:#f09595;--t:#f7c1c1;--u:#f09595}
+:root[data-theme="dark"] .r-amber{--f:#633806;--s:#ef9f27;--t:#fac775;--u:#ef9f27}
+:root[data-theme="dark"] .r-purple{--f:#3c3489;--s:#afa9ec;--t:#cecbf6;--u:#afa9ec}
+:root[data-theme="dark"] .r-coral{--f:#712b13;--s:#f0997b;--t:#f5c4b3;--u:#f0997b}
+:root[data-theme="dark"] .r-pink{--f:#72243e;--s:#ed93b1;--t:#f4c0d1;--u:#ed93b1}
+
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px}
+main{max-width:760px;margin:0 auto}
+h1{font-size:22px;font-weight:500;margin:0 0 4px;text-wrap:balance}
+.lede{color:var(--mute);font-size:15px;margin:0 0 16px}
+.pill{padding:6px 12px;border:0.5px solid var(--line2);border-radius:8px;background:var(--surf);color:var(--fg);font:inherit;font-size:13px;cursor:pointer}
+.pill[aria-pressed="true"]{background:var(--acc-bg);border-color:var(--acc-line);color:var(--acc-fg)}
+svg{width:100%;height:auto;display:block}
+.t,.ts,.th{font-family:inherit;fill:var(--fg)}
+.th{font-size:14px;font-weight:500}.ts{font-size:12px;fill:var(--mute)}
+.node rect{fill:var(--f);stroke:var(--s);stroke-width:.5}
+.node .th{fill:var(--t)}.node .ts{fill:var(--u)}
+.fl{fill:none;stroke-width:2.2;stroke-linejoin:round}
+.go{stroke-dasharray:6 6;animation:dash 1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-12}}
+.dim{opacity:.25}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.row{display:grid;grid-template-columns:110px 1fr;gap:10px;font-size:14px;line-height:1.55;padding:5px 0;border-bottom:0.5px solid var(--line)}
+.row span:first-child{color:var(--mute)}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:4px 0;border-bottom:0.5px solid var(--line)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:10px}
+</style>
+<link rel="stylesheet" href="lab.css">
+</head>
+<body>
+<main>
+<h1>Parallelism on GPU nodes</h1>
+<p class="lede">Two nodes of 8 x H200. Pick a strategy to see what each GPU holds and which links carry traffic.</p>
+<div id="btns" style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px"></div>
+<svg id="pic" viewBox="0 0 680 352" role="img" aria-label="Two GPU nodes with eight GPUs each, joined by InfiniBand. Outline color shows traffic on NVLink inside each node and on InfiniBand between nodes."><title>Parallelism on two GPU nodes</title>
+<rect id="n0" x="20" y="40" width="310" height="210" rx="14" fill="none" stroke="#B3B3B3" stroke-width="1"/>
+<rect id="n1" x="350" y="40" width="310" height="210" rx="14" fill="none" stroke="#B3B3B3" stroke-width="1"/>
+<text id="h0" class="th" x="34" y="58" dominant-baseline="central">Node 1: 8 x H200</text>
+<text id="h1" class="th" x="364" y="58" dominant-baseline="central">Node 2: 8 x H200</text>
+<g id="gpus"></g>
+<text id="nv0" class="ts" x="175" y="228" text-anchor="middle" dominant-baseline="central"></text>
+<text id="nv1" class="ts" x="505" y="228" text-anchor="middle" dominant-baseline="central"></text>
+<line id="ib0" x1="175" y1="252" x2="175" y2="288" stroke="#B3B3B3" stroke-width="2.5" fill="none"/>
+<line id="ib1" x1="505" y1="252" x2="505" y2="288" stroke="#B3B3B3" stroke-width="2.5" fill="none"/>
+<rect id="ibr" x="20" y="290" width="640" height="48" rx="10" fill="none" stroke="#B3B3B3" stroke-width="1"/>
+<text id="ibh" class="th" x="340" y="305" text-anchor="middle" dominant-baseline="central">InfiniBand + RDMA between nodes</text>
+<text id="ibt" class="ts" x="340" y="323" text-anchor="middle" dominant-baseline="central"></text>
+</svg>
+<div class="legend" style="margin:6px 0 10px">
+<span>Outline color = traffic:</span><span><b style="border-bottom:4px solid #878787;font-weight:500;color:var(--fg)">gray</b> idle</span><span><b style="border-bottom:4px solid #639922;font-weight:500;color:var(--fg)">green</b> light</span><span><b style="border-bottom:4px solid #ba7517;font-weight:500;color:var(--fg)">amber</b> medium</span><span><b style="border-bottom:4px solid #d85a30;font-weight:500;color:var(--fg)">coral</b> heavy</span>
+</div>
+<div id="title" style="font-size:16px;font-weight:500;margin-bottom:4px"></div>
+<div id="rows"></div>
+<div id="verdict" style="font-size:14px;font-weight:500;margin-top:8px"></div>
+<p class="legend" style="margin-top:14px">On an H200, NVLink gives about 450 GB/s per GPU in each direction (900 counting both) and a 400 Gb/s InfiniBand card about 50 GB/s in each direction. Check your vendor datasheet. NVLink is the fast link inside a node; RDMA lets a network card write straight into another node's GPU memory.</p>
+
+</main>
+<script>
+var COL=['#B3B3B3','#639922','#BA7517','#D85A30'],SW=[1,2,3,4];
+function seq(p,n){var a=[];for(var i=1;i<=n;i++)a.push(p+i);return a}
+var M=[
+{b:'TP inside a node (TP8)',t:'Tensor parallel: every layer is cut into 8 slices',lab:seq('s',8).concat(seq('s',8)),cls:function(i){return i<8?'r-purple':'r-teal'},nv:[3,3],ib:0,ibt:'idle: nodes do not talk',
+ split:'Each weight matrix is cut into 8 slices, one per GPU. Node 2 holds an identical copy (that is DP).',
+ traffic:'After every layer the 8 GPUs add up their partial results (all-reduce). Many messages per token, so it needs the fastest link.',
+ where:'Inside one node, over NVLink.',use:'Model does not fit one GPU, or you want lower latency.',v:'Good: this is the standard use of TP.'},
+{b:'TP across nodes (TP16)',t:'Tensor parallel stretched over two nodes',lab:seq('s',16),cls:function(i){return 'r-purple'},nv:[3,3],ib:3,ibt:'heavy: every layer waits for this link',
+ split:'Each layer is cut into 16 slices, 8 in each node.',
+ traffic:'The same all-reduce after every layer, but now half of it crosses InfiniBand, which is about 9 times slower than NVLink in each direction.',
+ where:'Do not do this.',use:'Almost never.',v:'Avoid: the slow link stalls every layer. Use PP across nodes instead.'},
+{b:'EP (experts)',t:'Expert parallel: each GPU holds a group of experts',lab:seq('E',16),cls:function(i){return i<8?'r-coral':'r-pink'},nv:[2,2],ib:3,ibt:'heavy: tokens travel to their experts and back',
+ split:'MoE only. Kimi K3 has 896 experts, so with 16 GPUs each holds a group of 56. The router picks 16 per token.',
+ traffic:'All-to-all: each token is sent to the GPUs holding its chosen experts, then the results come back. Some experts are always on the other node.',
+ where:'Inside a node it uses NVLink. Across nodes it needs InfiniBand with RDMA.',use:'Large MoE models such as Kimi K3 and GLM 5.3.',v:'Good for MoE, if the network is fast.'},
+{b:'DP (copies)',t:'Data parallel: full copies, each serving its own requests',lab:seq('A',8).concat(seq('B',8)),cls:function(i){return i<8?'r-purple':'r-teal'},nv:[2,2],ib:0,ibt:'idle: copies do not sync while serving',
+ split:'Each node holds a complete copy (A and B), each using TP8 inside. GLM 5.3 fits one node, so two nodes give two copies. Kimi K3 needs two nodes per copy.',
+ traffic:'None between copies during serving. A load balancer sends each request to one copy.',
+ where:'Copies are independent, so they can sit anywhere.',use:'More throughput, and failover when one copy dies.',v:'Good: the simplest way to add capacity.'},
+{b:'PP (pipeline)',t:'Pipeline parallel: stages of layers on different nodes',lab:Array(8).fill('L1-46').concat(Array(8).fill('L47-93')),cls:function(i){return i<8?'r-purple':'r-teal'},nv:[2,2],ib:1,ibt:'light: activations pass once per token',
+ split:'Kimi K3 has 93 layers. Node 1 runs layers 1 to 46 (TP8 inside), node 2 runs 47 to 93.',
+ traffic:'After its stage a node sends one small packet of activations to the next. Very little data.',
+ where:'Across nodes, over InfiniBand.',use:'Model does not fit one node: Kimi K3 on 2 nodes is TP8 inside plus PP2 across.',v:'Good across nodes. Cost: stages can sit idle (bubbles).'},
+{b:'CP (long context)',t:'Context parallel: split a long prompt across GPUs',lab:seq('ctx',16),cls:function(i){return 'r-amber'},nv:[2,2],ib:1,ibt:'light: ring passes chunks, few hops cross nodes',
+ split:'The tokens of one very long prompt are cut into 16 chunks; each GPU holds the cache for its chunk.',
+ traffic:'GPUs pass chunks around a ring so every token can attend to the whole context. Only the hops between nodes use InfiniBand.',
+ where:'Mostly inside a node, over NVLink.',use:'Very long context (Kimi K3 supports 1M tokens). Not needed for short chats.',v:'Use only when the context is the problem.'}
+];
+var cur=0,btns=document.getElementById('btns'),g=document.getElementById('gpus');
+function $(i){return document.getElementById(i)}
+M.forEach(function(m,i){var b=document.createElement('button');b.className='pill';b.textContent=m.b;b.setAttribute('aria-pressed','false');b.onclick=function(){cur=i;draw()};btns.appendChild(b)});
+var NS='http://www.w3.org/2000/svg',els=[];
+for(var i=0;i<16;i++){var n=Math.floor(i/8),k=i%8,c=k%4,r=Math.floor(k/4);
+ var x=(n?350:20)+14+c*74,y=76+r*72;
+ var gr=document.createElementNS(NS,'g');var rc=document.createElementNS(NS,'rect');
+ rc.setAttribute('x',x);rc.setAttribute('y',y);rc.setAttribute('width',62);rc.setAttribute('height',52);rc.setAttribute('rx',6);
+ var tx=document.createElementNS(NS,'text');tx.setAttribute('class','th');tx.setAttribute('x',x+31);tx.setAttribute('y',y+26);tx.setAttribute('text-anchor','middle');tx.setAttribute('dominant-baseline','central');
+ gr.appendChild(rc);gr.appendChild(tx);g.appendChild(gr);els.push([gr,tx])}
+var NVT=['idle','light','medium','heavy'];
+function setS(el,s,dash){el.setAttribute('stroke',COL[s]);el.setAttribute('stroke-width',SW[s]);if(dash!==undefined){el.setAttribute('class',s>0?'go':'')}}
+function draw(){var m=M[cur];
+Array.prototype.forEach.call(btns.children,function(b,k){b.setAttribute('aria-pressed',k===cur?'true':'false')});
+els.forEach(function(e,i){e[0].setAttribute('class','node '+m.cls(i));e[1].textContent=m.lab[i]});
+setS($('n0'),m.nv[0]);setS($('n1'),m.nv[1]);
+$('nv0').textContent='NVLink inside node: '+NVT[m.nv[0]];$('nv1').textContent='NVLink inside node: '+NVT[m.nv[1]];
+setS($('ibr'),m.ib);setS($('ib0'),m.ib,1);setS($('ib1'),m.ib,1);
+$('ibt').textContent=m.ibt;
+$('title').textContent=m.t;
+$('rows').innerHTML=[['What is split',m.split],['Traffic',m.traffic],['Where to run it',m.where],['When to use',m.use]].map(function(r){return '<div class="row"><span>'+r[0]+'</span><span>'+r[1]+'</span></div>'}).join('');
+$('verdict').textContent=m.v}
+draw();
+/* Phones: the two nodes stand above each other, with the network between them. */
+var mq=matchMedia('(max-width:640px)');
+function lay(){var p=mq.matches,T=function(e,t){p?e.setAttribute('transform',t):e.removeAttribute('transform')},A=function(id,o){for(var k in o)$(id).setAttribute(k,o[k])};
+$('pic').setAttribute('viewBox',p?'0 0 330 526':'0 0 680 352');
+[$('n0'),$('h0'),$('nv0')].concat(els.slice(0,8).map(function(e){return e[0]})).forEach(function(e){T(e,'translate(-10,-30)')});
+[$('n1'),$('h1'),$('nv1')].concat(els.slice(8).map(function(e){return e[0]})).forEach(function(e){T(e,'translate(-340,266)')});
+A('ib0',p?{x1:165,x2:165,y1:222,y2:238}:{x1:175,x2:175,y1:252,y2:288});A('ib1',p?{x1:165,x2:165,y1:289,y2:304}:{x1:505,x2:505,y1:252,y2:288});
+A('ibr',p?{x:10,y:240,width:310}:{x:20,y:290,width:640});A('ibh',p?{x:165,y:256}:{x:340,y:305});A('ibt',p?{x:165,y:274}:{x:340,y:323})}
+mq.addEventListener('change',lay);lay();
+
+</script>
+
+<script>
+/* Course frame: report this page's height and follow the course theme. */
+(function(){
+  if(parent===window)return;
+  function send(){parent.postMessage({lab:1,height:Math.ceil(document.body.getBoundingClientRect().height)+4},"*");}
+  new ResizeObserver(send).observe(document.body);addEventListener("load",send);
+  addEventListener("message",function(e){if(e.source!==parent||!e.data||!("labTheme" in e.data))return;
+    if(e.data.labTheme)document.documentElement.dataset.theme=e.data.labTheme;else delete document.documentElement.dataset.theme;});
+})();
+</script>
+</body>
+</html>

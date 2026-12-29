@@ -1,0 +1,168 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Load test simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap">
+<style>
+
+:root {
+  --bg:#eef2f5; --panel:#ffffff; --ink:#14202b; --muted:#566676; --line:#d5dde4;
+  --accent:#0b6e8a; --accent-ink:#ffffff;
+  --ok:#1d7448; --ok-bg:#e2f2e9; --warn:#8f5b00; --warn-bg:#fcefd2; --crit:#b3261e; --crit-bg:#fae3e1; --info:#1b57a8; --info-bg:#e1ecfa; --idle:#6b7a88; --idle-bg:#edf1f4;
+  --mem:#1b57a8; --work:#1d7448; --pipe:#0b6e8a;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#0e151b; --panel:#151f28; --ink:#e5ecf2; --muted:#92a3b2; --line:#2a3946; --accent:#4fb3d1; --accent-ink:#06222c;
+  --ok:#62d09a; --ok-bg:#153325; --warn:#f0b64a; --warn-bg:#3a2d12; --crit:#ff8d84; --crit-bg:#3d1b19; --info:#80b6f6; --info-bg:#15294a; --idle:#93a3b1; --idle-bg:#1b2833;
+  --mem:#80b6f6; --work:#62d09a; --pipe:#4fb3d1; color-scheme:dark; } }
+:root[data-theme="dark"] {
+  --bg:#0e151b; --panel:#151f28; --ink:#e5ecf2; --muted:#92a3b2; --line:#2a3946; --accent:#4fb3d1; --accent-ink:#06222c;
+  --ok:#62d09a; --ok-bg:#153325; --warn:#f0b64a; --warn-bg:#3a2d12; --crit:#ff8d84; --crit-bg:#3d1b19; --info:#80b6f6; --info-bg:#15294a; --idle:#93a3b1; --idle-bg:#1b2833;
+  --mem:#80b6f6; --work:#62d09a; --pipe:#4fb3d1; color-scheme:dark; }
+* { box-sizing:border-box; }
+body { background:var(--bg); color:var(--ink); font:14px/1.5 var(--sans); margin:0; }
+.wrap { max-width:1040px; margin:0 auto; padding-block:22px 40px; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px)); display:flex; flex-direction:column; gap:16px; }
+h1 { font-size:24px; line-height:1.2; margin:0; letter-spacing:-0.01em; text-wrap:balance; }
+h2 { font-size:16px; margin:0 0 8px; } p { margin:0 0 8px; }
+.sub { color:var(--muted); max-width:70ch; margin-top:6px; } .muted { color:var(--muted); } .small { font-size:12px; }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; min-width:0; }
+.two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; }
+@media (max-width:760px) { .two { grid-template-columns:minmax(0,1fr); } }
+.presets { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.btn { font:inherit; font-weight:500; border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:6px; padding:7px 12px; cursor:pointer; }
+.btn:hover { border-color:var(--accent); } .btn[aria-pressed="true"] { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.f { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); margin-bottom:12px; min-width:0; } .f b { color:var(--ink); font-weight:600; }
+input[type=range] { width:100%; }
+input[type=number] { width:100%; font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+.diagram { width:100%; height:auto; display:block; }
+.diagram text { font-family:var(--sans); fill:var(--ink); font-size:13px; }
+.diagram .m { fill:var(--muted); font-size:12px; }
+.banner { border-radius:6px; padding:10px 12px; font-weight:500; margin:12px 0; }
+.banner.mem { background:var(--info-bg); color:var(--info); } .banner.cmp { background:var(--ok-bg); color:var(--ok); }
+.metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+.metric { border:1px solid var(--line); border-radius:6px; padding:8px 10px; min-width:0; }
+.metric .k { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+.metric .v { font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; line-height:1.3; } .metric .d { font-size:12px; color:var(--muted); }
+table { border-collapse:collapse; width:100%; font-size:13px; }
+th { text-align:left; font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); padding:6px 8px; border-bottom:1px solid var(--line); }
+td { padding:6px 8px; border-bottom:1px solid var(--line); } td.n { text-align:right; font-variant-numeric:tabular-nums; }
+.scroll { overflow-x:auto; }
+.chart text { font-family:var(--sans); fill:var(--muted); font-size:12px; } .chart .grid { stroke:var(--line); stroke-width:1; }
+.chart .bar { fill:var(--accent); } .chart .ref { stroke:var(--warn); stroke-width:2; stroke-dasharray:5 4; } .chart .lbl { fill:var(--ink); font-size:12px; font-weight:600; }
+.quote { border-left:3px solid var(--accent); padding:4px 12px; font-style:italic; margin-top:10px; }
+.rb { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:8px; }
+.banner.bad { background:var(--crit-bg); color:var(--crit); }
+:root { --s1:#257de0; --s2:#f47230; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --s1:#338ced; --s2:#e76624; } }
+:root[data-theme="dark"] { --s1:#338ced; --s2:#e76624; }
+@media (max-width:600px) { .plot .chart text { font-size:21px; } }
+.legend { display:flex; flex-wrap:wrap; gap:6px 18px; font-size:13px; margin-bottom:8px; } .legend i { display:inline-block; width:18px; height:3px; margin-right:7px; vertical-align:middle; } .legend .dash { background:none; border-top:2px dashed var(--ink); height:0; }
+.plot { position:relative; } .chart { width:100%; height:auto; display:block; touch-action:pan-y; }
+.tip { position:absolute; top:8px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 10px; font-size:13px; pointer-events:none; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; margin-bottom:10px; }
+.opts { display:flex; flex-wrap:wrap; gap:8px; } details summary { cursor:pointer; padding:8px 0; font-weight:500; } .btn { min-height:44px; }
+</style>
+<link rel="stylesheet" href="lab.css">
+
+<main class="wrap">
+  <header><h1>Load test simulator</h1>
+  <p class="sub">Send simulated requests to a simulated vLLM server and see how the waiting time changes. The speeds belong to a made-up GPU, so learn the shape of the results, not the numbers.</p></header>
+  <section class="panel">
+    <h2>1. Set the load and the target</h2>
+    <div class="two"><div>
+      <label class="f"><span>Request rate: <b id="rate-v"></b> per second</span><input type="range" id="rate" min="0.5" max="16" step="0.5" value="3"></label>
+      <label class="f"><span>Answer length: <b id="out-v"></b> tokens</span><input type="range" id="out" min="50" max="600" step="50" value="200"></label>
+    </div><div>
+      <label class="f"><span>Copies of the server: <b id="cop-v"></b></span><input type="range" id="cop" min="1" max="4" step="1" value="1"></label>
+      <label class="f"><span>Target for the first token: <b id="tgt-v"></b> seconds</span><input type="range" id="tgt" min="0.3" max="3" step="0.1" value="1"></label>
+    </div></div>
+    <div id="verdict" aria-live="polite"></div>
+    <div class="metrics" id="metrics"></div>
+  </section>
+  <section class="panel">
+    <h2>2. Time to first token as the rate rises</h2>
+    <div class="legend"><span><i style="background:var(--s1)"></i>p50, the middle request</span><span><i style="background:var(--s2)"></i>p95, the slow end</span><span><i class="dash"></i>Your target</span></div>
+    <div class="plot"><svg class="chart" id="chart" viewBox="0 0 640 270" role="img" aria-label="Time to first token at p50 and p95 for each request rate. The table below has the same values."></svg><div class="tip" id="tip" hidden></div></div>
+    <p id="cap" class="small muted"></p>
+    <details><summary>Show the values as a table</summary><div class="scroll"><table><thead><tr><th class="n">Requests per second</th><th class="n">p50, s</th><th class="n">p95, s</th><th class="n">Within target</th></tr></thead><tbody id="rows"></tbody></table></div></details>
+  </section>
+  <section class="panel">
+    <h2>3. Check the formula</h2>
+    <p>Requests in progress = requests per second x seconds per request.</p>
+    <p id="little" style="font-weight:600"></p>
+    <p class="small muted">The two results are close while the server keeps up. When the queue grows without end, no average is stable and the formula no longer describes the test.</p>
+  </section>
+</main>
+<script>
+const $=i=>document.getElementById(i),SLOTS=32,N=400;
+/* One simulated test: random arrivals, up to 32 requests per copy, slower tokens when more run together. */
+function sim(rate,out,copies){
+  let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+  let t=0;const q=Array.from({length:N},()=>{t+=-Math.log(1-rnd())/rate;return{at:t,need:Math.max(10,out*(0.5+rnd())),got:0}});
+  const run=Array.from({length:copies},()=>[]),wait=[],dt=0.02;let now=0,next=0,left=N,area=0,areaT=0;
+  const end=q[N-1].at;
+  while(left&&now<4000){
+    while(next<N&&q[next].at<=now)wait.push(q[next++]);
+    while(wait.length){const s=run.reduce((a,b)=>b.length<a.length?b:a);if(s.length>=SLOTS)break;const r=wait.shift();r.start=now;s.push(r)}
+    for(const s of run){const tok=dt/((8+0.4*s.length)/1000);
+      for(let i=s.length-1;i>=0;i--){const r=s[i];if(now-r.start<0.12)continue;if(!r.got)r.first=now;r.got+=tok;if(r.got>=r.need){r.done=now;s.splice(i,1);left--}}}
+    if(now<=end){area+=(wait.length+run.reduce((a,s)=>a+s.length,0))*dt;areaT+=dt}
+    now+=dt;
+  }
+  const tt=q.map(r=>r.first-r.at).sort((a,b)=>a-b),lat=q.map(r=>r.done-r.at),p=x=>tt[Math.min(N-1,Math.ceil(x*N)-1)];
+  return{p50:p(.5),p95:p(.95),p99:p(.99),avg:tt.reduce((a,b)=>a+b)/N,lat:lat.reduce((a,b)=>a+b)/N,prog:area/areaT,tt};
+}
+const good=(r,t)=>r.tt.filter(x=>x<=t).length/N,f=(x,d=2)=>x>=10?x.toFixed(0):x.toFixed(d),pct=x=>(x*100).toFixed(x>.99&&x<1?1:0)+'%';
+let curve=[],key='';
+const RATES=[0.5,1,2,3,4,5,6,7,8,10,12,14,16];
+function draw(){
+  const rate=+$('rate').value,out=+$('out').value,cop=+$('cop').value,tgt=+$('tgt').value;
+  $('rate-v').textContent=rate;$('out-v').textContent=out;$('cop-v').textContent=cop;$('tgt-v').textContent=tgt.toFixed(1);
+  const r=sim(rate,out,cop),g=good(r,tgt),ok=r.p95<=tgt;
+  const m=(k,v,d)=>'<div class="metric"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="d">'+d+'</div></div>';
+  $('metrics').innerHTML=m('Average wait',f(r.avg)+' s','hides the slow requests')+m('p50',f(r.p50)+' s','half are faster')+m('p95',f(r.p95)+' s','19 of 20 are faster')+m('p99',f(r.p99)+' s','99 of 100 are faster')+m('Within target',pct(g),'of 400 requests');
+  $('verdict').innerHTML='<div class="banner '+(ok?'cmp':'bad')+'">'+(ok?'Target met: p95 is '+f(r.p95)+' s, and the target is '+tgt.toFixed(1)+' s.':'Target missed: p95 is '+f(r.p95)+' s, and the target is '+tgt.toFixed(1)+' s.')+'</div>';
+  $('little').textContent='Formula: '+rate+' x '+f(r.lat)+' s = '+f(rate*r.lat,1)+' in progress. Counted in the test: '+f(r.prog,1)+'.';
+  if(key!==out+'-'+cop){key=out+'-'+cop;curve=RATES.map(x=>({x,...sim(x,out,cop)}))}
+  chart(tgt,rate);
+  $('rows').innerHTML=curve.map(c=>'<tr><td class="n">'+c.x+'</td><td class="n">'+f(c.p50)+'</td><td class="n">'+f(c.p95)+'</td><td class="n">'+pct(good(c,tgt))+'</td></tr>').join('');
+}
+const W=640,H=270,L=40,R=14,T=12,B=40,X=x=>L+x/16*(W-L-R);
+function chart(tgt,rate){
+  const max=5,Y=v=>T+(1-Math.min(v,max)/max)*(H-T-B);let s='';
+  for(let v=0;v<=max;v++)s+='<line class="grid" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+v+'</text>';
+  for(let v=0;v<=16;v+=2)s+='<text x="'+X(v)+'" y="'+(H-22)+'" text-anchor="middle">'+v+'</text>';
+  s+='<text x="'+(L+(W-L-R)/2)+'" y="'+(H-4)+'" text-anchor="middle">Requests per second</text><text x="'+(L+4)+'" y="'+(T+10)+'">Seconds</text>';
+  s+='<line x1="'+X(rate)+'" x2="'+X(rate)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="var(--muted)" stroke-width="1"/>';
+  s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(tgt)+'" y2="'+Y(tgt)+'" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="6 4"/>';
+  for(const [k,c] of [['p50','--s1'],['p95','--s2']]){let d='',cut=false;
+    for(const p of curve){if(cut)break;d+=(d?'L':'M')+X(p.x)+' '+Y(p[k]);if(p[k]>max)cut=true}
+    s+='<path d="'+d+'" fill="none" stroke="var('+c+')" stroke-width="2" stroke-linejoin="round"/>';
+    for(const p of curve)if(p[k]<=max)s+='<circle cx="'+X(p.x)+'" cy="'+Y(p[k])+'" r="4" fill="var('+c+')" stroke="var(--panel)" stroke-width="2"/>'}
+  s+='<line id="cross" y1="'+T+'" y2="'+(H-B)+'" stroke="var(--ink)" stroke-width="1" visibility="hidden"/>';
+  $('chart').innerHTML=s;
+  const last=[...curve].filter(c=>c.p95<=tgt).pop();
+  $('cap').textContent='The thin vertical line is your rate. '+(last?'Of the rates tested here, '+last.x+' per second is the highest that meets the target.':'None of the rates tested here meets the target.')+' A line that leaves the top is above 5 seconds.';
+}
+$('chart').addEventListener('pointermove',e=>{const b=$('chart').getBoundingClientRect(),x=((e.clientX-b.left)/b.width*W-L)/(W-L-R)*16;
+  const c=curve.reduce((a,p)=>Math.abs(p.x-x)<Math.abs(a.x-x)?p:a),px=X(c.x)/W*b.width,t=$('tip');
+  $('cross').setAttribute('x1',X(c.x));$('cross').setAttribute('x2',X(c.x));$('cross').setAttribute('visibility','visible');
+  t.hidden=false;t.innerHTML='<b>'+c.x+' per second</b><br>p50 '+f(c.p50)+' s<br>p95 '+f(c.p95)+' s';t.style.left=Math.min(px+10,b.width-130)+'px'});
+$('chart').addEventListener('pointerleave',()=>{$('tip').hidden=true;$('cross').setAttribute('visibility','hidden')});
+for(const i of ['rate','out','cop','tgt'])$(i).addEventListener('input',draw);
+draw();
+</script>
+
+<script>
+/* Course frame: report this page's height and follow the course theme. */
+(function(){
+  if(parent===window)return;
+  function send(){parent.postMessage({lab:1,height:Math.ceil(document.body.getBoundingClientRect().height)+4},"*");}
+  new ResizeObserver(send).observe(document.body);addEventListener("load",send);
+  addEventListener("message",function(e){if(e.source!==parent||!e.data||!("labTheme" in e.data))return;
+    if(e.data.labTheme)document.documentElement.dataset.theme=e.data.labTheme;else delete document.documentElement.dataset.theme;});
+})();
+</script>
+</body></html>

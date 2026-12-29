@@ -1,0 +1,128 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Read the dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap">
+<style>
+
+:root {
+  --bg:#eef2f5; --panel:#ffffff; --ink:#14202b; --muted:#566676; --line:#d5dde4;
+  --accent:#0b6e8a; --accent-ink:#ffffff;
+  --ok:#1d7448; --ok-bg:#e2f2e9; --warn:#8f5b00; --warn-bg:#fcefd2; --crit:#b3261e; --crit-bg:#fae3e1; --info:#1b57a8; --info-bg:#e1ecfa; --idle:#6b7a88; --idle-bg:#edf1f4;
+  --mem:#1b57a8; --work:#1d7448; --pipe:#0b6e8a;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#0e151b; --panel:#151f28; --ink:#e5ecf2; --muted:#92a3b2; --line:#2a3946; --accent:#4fb3d1; --accent-ink:#06222c;
+  --ok:#62d09a; --ok-bg:#153325; --warn:#f0b64a; --warn-bg:#3a2d12; --crit:#ff8d84; --crit-bg:#3d1b19; --info:#80b6f6; --info-bg:#15294a; --idle:#93a3b1; --idle-bg:#1b2833;
+  --mem:#80b6f6; --work:#62d09a; --pipe:#4fb3d1; color-scheme:dark; } }
+:root[data-theme="dark"] {
+  --bg:#0e151b; --panel:#151f28; --ink:#e5ecf2; --muted:#92a3b2; --line:#2a3946; --accent:#4fb3d1; --accent-ink:#06222c;
+  --ok:#62d09a; --ok-bg:#153325; --warn:#f0b64a; --warn-bg:#3a2d12; --crit:#ff8d84; --crit-bg:#3d1b19; --info:#80b6f6; --info-bg:#15294a; --idle:#93a3b1; --idle-bg:#1b2833;
+  --mem:#80b6f6; --work:#62d09a; --pipe:#4fb3d1; color-scheme:dark; }
+* { box-sizing:border-box; }
+body { background:var(--bg); color:var(--ink); font:14px/1.5 var(--sans); margin:0; }
+.wrap { max-width:1040px; margin:0 auto; padding-block:22px 40px; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px)); display:flex; flex-direction:column; gap:16px; }
+h1 { font-size:24px; line-height:1.2; margin:0; letter-spacing:-0.01em; text-wrap:balance; }
+h2 { font-size:16px; margin:0 0 8px; } p { margin:0 0 8px; }
+.sub { color:var(--muted); max-width:70ch; margin-top:6px; } .muted { color:var(--muted); } .small { font-size:12px; }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; min-width:0; }
+.two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; }
+@media (max-width:760px) { .two { grid-template-columns:minmax(0,1fr); } }
+.presets { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.btn { font:inherit; font-weight:500; border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:6px; padding:7px 12px; cursor:pointer; }
+.btn:hover { border-color:var(--accent); } .btn[aria-pressed="true"] { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.f { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); margin-bottom:12px; min-width:0; } .f b { color:var(--ink); font-weight:600; }
+input[type=range] { width:100%; }
+input[type=number] { width:100%; font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+.diagram { width:100%; height:auto; display:block; }
+.diagram text { font-family:var(--sans); fill:var(--ink); font-size:13px; }
+.diagram .m { fill:var(--muted); font-size:12px; }
+.banner { border-radius:6px; padding:10px 12px; font-weight:500; margin:12px 0; }
+.banner.mem { background:var(--info-bg); color:var(--info); } .banner.cmp { background:var(--ok-bg); color:var(--ok); }
+.metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+.metric { border:1px solid var(--line); border-radius:6px; padding:8px 10px; min-width:0; }
+.metric .k { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+.metric .v { font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; line-height:1.3; } .metric .d { font-size:12px; color:var(--muted); }
+table { border-collapse:collapse; width:100%; font-size:13px; }
+th { text-align:left; font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); padding:6px 8px; border-bottom:1px solid var(--line); }
+td { padding:6px 8px; border-bottom:1px solid var(--line); } td.n { text-align:right; font-variant-numeric:tabular-nums; }
+.scroll { overflow-x:auto; }
+.chart text { font-family:var(--sans); fill:var(--muted); font-size:12px; } .chart .grid { stroke:var(--line); stroke-width:1; }
+.chart .bar { fill:var(--accent); } .chart .ref { stroke:var(--warn); stroke-width:2; stroke-dasharray:5 4; } .chart .lbl { fill:var(--ink); font-size:12px; font-weight:600; }
+.quote { border-left:3px solid var(--accent); padding:4px 12px; font-style:italic; margin-top:10px; }
+.rb { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:8px; }
+.banner.bad { background:var(--crit-bg); color:var(--crit); }
+:root { --s1:#257de0; --s2:#f47230; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --s1:#338ced; --s2:#e76624; } }
+:root[data-theme="dark"] { --s1:#338ced; --s2:#e76624; }
+@media (max-width:600px) { .plot .chart text { font-size:21px; } }
+.legend { display:flex; flex-wrap:wrap; gap:6px 18px; font-size:13px; margin-bottom:8px; } .legend i { display:inline-block; width:18px; height:3px; margin-right:7px; vertical-align:middle; } .legend .dash { background:none; border-top:2px dashed var(--ink); height:0; }
+.plot { position:relative; } .chart { width:100%; height:auto; display:block; touch-action:pan-y; }
+.tip { position:absolute; top:8px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 10px; font-size:13px; pointer-events:none; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; margin-bottom:10px; }
+.opts { display:flex; flex-wrap:wrap; gap:8px; } details summary { cursor:pointer; padding:8px 0; font-weight:500; } .btn { min-height:44px; }
+</style>
+<link rel="stylesheet" href="lab.css">
+
+<main class="wrap">
+  <header><h1>Read the dashboard</h1>
+  <p class="sub">Six invented situations, each with one hour of simulated metrics. Look at all six charts, choose the cause, then read the explanation.</p></header>
+  <section class="panel">
+    <div class="presets" id="cases" role="group" aria-label="Situations"></div>
+    <p id="ticket" style="font-weight:600"></p>
+    <div class="grid" id="charts"></div>
+    <p class="small muted">The server allows 32 running requests. Time runs from 60 minutes ago to now. Point at a chart to read a value.</p>
+  </section>
+  <section class="panel"><h2>What is happening?</h2><div class="opts" id="opts"></div><div id="res" aria-live="polite"></div></section>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+const M=[['run','Running requests','',40],['wait','Waiting requests','',60],['kv','Cache in use','%',100],['pre','Preemptions per minute','',12],['ttft','First token, p95','s',12],['gpu','GPU compute in use','%',100]];
+let sd=3;const noise=a=>{sd=(sd*16807)%2147483647;return(sd/2147483647-.5)*2*a};
+const flat=(v,n)=>()=>v+noise(n),step=(a,b,at,w,n)=>i=>a+(b-a)*Math.max(0,Math.min(1,(i-at)/w))+noise(n);
+const CASES=[
+ {n:'A',t:'A colleague is worried: "The GPU is at 95%. Something is wrong."',d:{run:flat(24,2),wait:flat(0,0),kv:flat(62,4),pre:flat(0,0),ttft:flat(.5,.08),gpu:flat(95,3)},
+  o:['The server is busy and healthy','The cache is too small','The GPU is about to fail','Too few requests may run'],a:0,w:'Nothing waits, nothing is preempted and the first token is quick. A busy GPU is what you pay for. Alert on what users feel, not on high GPU use.'},
+ {n:'B',t:'Users say that answers start late, and it has become worse for half an hour.',d:{run:step(20,32,24,6,0.4),wait:step(0,55,30,28,1),kv:step(30,45,24,8,3),pre:flat(0,0),ttft:step(.5,11,30,28,.15),gpu:step(60,82,24,8,3)},
+  o:['The cache is full','The gateway is slow','The limit on running requests is reached','The server has stopped'],a:2,w:'Running is flat at 32, which is the limit, while waiting grows. The cache still has room, so raise --max-num-seqs step by step and test it again. If each user then becomes too slow, add a copy.'},
+ {n:'C',t:'Answers pause in the middle and then continue.',d:{run:step(28,17,26,8,2),wait:step(0,24,26,30,1.5),kv:step(70,99,16,10,.6),pre:step(0,9,26,8,1.2),ttft:step(.6,6,28,26,.2),gpu:flat(88,4)},
+  o:['The cache is full','The requests are too short','The GPU is idle','The limit on running requests is reached'],a:0,w:'The cache is at 99% and requests are preempted, so their work is done twice. Allow fewer requests at once, shorten the context, or add memory or another copy. Raising the limit would make this worse.'},
+ {n:'D',t:'Every few minutes, all users see a delay at the same moment.',d:{run:flat(14,1.5),wait:i=>(i%15<2?7:0)+Math.abs(noise(.4)),kv:i=>(i%15<3?58:35)+noise(2),pre:flat(0,0),ttft:i=>(i%15<2?5:.5)+noise(.08),gpu:i=>(i%15<3?98:58)+noise(2)},
+  o:['Memory is leaking','Very long prompts arrive in groups','The cache is full','A server was removed'],a:1,w:'The spikes are regular, and the server recovers each time. Compare them with vllm:request_prompt_tokens. Send the batch job at a quiet time, limit its rate at the gateway, or give it a separate copy.'},
+ {n:'E',t:'Users say the service is slow, but the first token looks quick in vLLM.',d:{run:flat(7,1),wait:flat(0,0),kv:flat(15,2),pre:flat(0,0),ttft:flat(.3,.05),gpu:flat(38,4)},
+  o:['The model is too large','The cache is full','The GPU needs a new driver','The delay is outside vLLM'],a:3,w:'The server has spare room in every chart. Measure the same request at the client, at the gateway and at vLLM. The step where the time grows is the cause.'},
+ {n:'F',t:'The alert for a long queue has not fired, yet nobody gets an answer.',d:{run:i=>i<38?18+noise(2):null,wait:i=>i<38?0:null,kv:i=>i<38?50+noise(3):null,pre:i=>i<38?0:null,ttft:i=>i<38?.5+noise(.06):null,gpu:i=>i<38?75+noise(3):(i<41?0:0)},
+  o:['Traffic is low tonight','The queue is empty, so all is well','The server is down and sends no metrics','The cache was cleared'],a:2,w:'The lines stop, which is different from falling to zero. An alert on a value cannot fire without data. Add an alert on up == 0 for a server that cannot be reached, and on absent() for one that has vanished from the list.'}];
+let cur=0;const solved={};
+function show(k){cur=k;const c=CASES[k];sd=k*97+3;
+  $('cases').innerHTML=CASES.map((x,i)=>'<button class="btn" type="button" data-i="'+i+'" aria-pressed="'+(i===k)+'">Situation '+x.n+(solved[i]?' (solved)':'')+'</button>').join('');
+  $('ticket').textContent=c.t;$('res').innerHTML='';
+  $('charts').innerHTML=M.map(([id,name,u,max])=>{const v=Array.from({length:60},(_,i)=>{const y=c.d[id](i);return y==null?null:Math.max(0,Math.min(max,y))});
+    const X=i=>4+i/59*232,Y=y=>66-y/max*58;let d='',pen=false;v.forEach((y,i)=>{if(y==null){pen=false;return}d+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(y).toFixed(1);pen=true});
+    const last=v[59],fm=y=>y==null?'No data':(id==='ttft'?y.toFixed(1):Math.round(y))+(u==='%'?'%':u?' '+u:'');
+    return '<div class="metric" data-v="'+v.map(y=>fm(y)).join('|')+'"><div class="k">'+name+'</div><div class="v">'+fm(last)+'</div><svg viewBox="0 0 240 72" class="chart" role="img" aria-label="'+name+': starts at '+fm(v[0])+', now '+fm(last)+'"><line class="grid" x1="4" x2="236" y1="66" y2="66"/><line class="grid" x1="4" x2="236" y1="8" y2="8"/><path d="'+d+'" fill="none" stroke="var(--s1)" stroke-width="2"/><line class="cr" y1="4" y2="66" stroke="var(--ink)" visibility="hidden"/></svg><div class="d">Scale 0 to '+max+(u==='%'?'%':u?' '+u:'')+'</div></div>'}).join('');
+  $('opts').innerHTML=c.o.map((o,i)=>'<button class="btn" type="button" data-o="'+i+'">'+o+'</button>').join('')}
+$('cases').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const i=+b.dataset.i;show(i);$('cases').children[i].focus()}});
+$('opts').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=CASES[cur],ok=+b.dataset.o===c.a;
+  for(const x of $('opts').children)x.setAttribute('aria-pressed',x===b);
+  if(ok){solved[cur]=1;$('cases').children[cur].textContent='Situation '+c.n+' (solved)'}
+  $('res').innerHTML='<div class="banner '+(ok?'cmp':'bad')+'">'+(ok?'Correct. '+c.w:'Not this one. Compare running, waiting and cache use again.')+'</div>'});
+$('charts').addEventListener('pointermove',e=>{const m=e.target.closest('.metric');if(!m)return;const s=m.querySelector('svg'),b=s.getBoundingClientRect(),i=Math.max(0,Math.min(59,Math.round(((e.clientX-b.left)/b.width*240-4)/232*59)));
+  const l=s.querySelector('.cr'),x=4+i/59*232;l.setAttribute('x1',x);l.setAttribute('x2',x);l.setAttribute('visibility','visible');m.querySelector('.v').textContent=m.dataset.v.split('|')[i]+' ('+(59-i)+' min ago)'});
+$('charts').addEventListener('pointerout',e=>{const m=e.target.closest('.metric');if(!m||m.contains(e.relatedTarget))return;m.querySelector('.cr').setAttribute('visibility','hidden');m.querySelector('.v').textContent=m.dataset.v.split('|')[59]});
+show(0);
+</script>
+
+<script>
+/* Course frame: report this page's height and follow the course theme. */
+(function(){
+  if(parent===window)return;
+  function send(){parent.postMessage({lab:1,height:Math.ceil(document.body.getBoundingClientRect().height)+4},"*");}
+  new ResizeObserver(send).observe(document.body);addEventListener("load",send);
+  addEventListener("message",function(e){if(e.source!==parent||!e.data||!("labTheme" in e.data))return;
+    if(e.data.labTheme)document.documentElement.dataset.theme=e.data.labTheme;else delete document.documentElement.dataset.theme;});
+})();
+</script>
+</body></html>

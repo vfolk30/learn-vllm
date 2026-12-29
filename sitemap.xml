@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url><loc>https://vfolk30.github.io/learn-vllm/</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/basics.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/prompt-journey.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/first-server.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/choose-model.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/memory-bound.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/scheduler.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/loadtest.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/quality.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/sizing.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/gpu-node.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/parallelism.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/features.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/gateway.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/routing.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/cost.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/security.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/deploy.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/monitoring.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/operations.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/upgrade.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/troubleshooting.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/dynamo.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/project.html</loc></url>
+<url><loc>https://vfolk30.github.io/learn-vllm/lessons/glossary.html</loc></url>
+</urlset>
