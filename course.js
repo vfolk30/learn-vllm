@@ -4,6 +4,10 @@ const $=(s,r=document)=>r.querySelector(s), view=$('#view'), {page,root}=documen
 const KEY='learn-vllm-done';
 let done={};try{done=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(done))}catch(e){}};
+/* The path that the reader follows. Opening the first page of a path starts it, and choosing a lesson on the home page ends it. */
+const TKEY='learn-vllm-topic';let following='';try{following=localStorage.getItem(TKEY)||''}catch(e){}
+const follow=t=>{following=t;try{localStorage.setItem(TKEY,t)}catch(e){}};
+document.addEventListener('click',e=>{const a=e.target.closest('a[data-id]');if(a&&shown==='home'&&a.dataset.keep===undefined&&LESSONS.some(l=>l.id===a.dataset.id))follow('')},true);
 /* Before labs and quizzes had their own mark, a lesson that was done was completely done. */
 if(!done._v){for(const id of Object.keys(done))for(const k of pages(root).keys(id))done[k]=1;done._v=2}
 
@@ -34,7 +38,7 @@ view.addEventListener('click',e=>{const b=e.target.closest('.copy');if(!b)return
 /* The lesson menu: a column on a wide screen, a drawer on a phone. */
 const side=$('#side'),burger=$('#menu');
 let part='';
-const menu=(id,keep)=>{const open=keep&&[...side.querySelectorAll('.grp')].flatMap((d,i)=>d.open?[i]:[]),y=side.scrollTop;side.innerHTML=pages(root,done).nav(id,part,open);const a=$('[aria-current]',side);side.scrollTop=keep?y:a?a.offsetTop-side.clientHeight/2:0};
+const menu=(id,keep)=>{const open=keep&&[...side.querySelectorAll('.grp')].flatMap((d,i)=>d.open?[i]:[]),y=side.scrollTop;side.innerHTML=pages(root,done,topicOf(id,following)).nav(id,part,open);const a=$('[aria-current]',side);side.scrollTop=keep?y:a?a.offsetTop-side.clientHeight/2:0};
 const tick=(key,on)=>{if(on)done[key]=1;else delete done[key];save();menu(shown,true)};
 side.addEventListener('change',e=>{const k=e.target.dataset.key;if(k){tick(k,e.target.checked);$(`[data-key="${k}"]`,side).focus()}});
 side.addEventListener('click',e=>{if(e.target.closest('a'))drawer(false)});
@@ -55,7 +59,7 @@ const box=$('#search'),inp=$('#q'),hits=$('#hits'),plain=s=>s.replace(/<svg[\s\S
 let index;
 function find(){
   const w=inp.value.toLowerCase().split(/\s+/).filter(Boolean);hits.textContent='';if(!w.length)return;
-  index=index||[...GLOSSARY.map(([t,d])=>({id:'glossary',t,d,kind:'Glossary',all:(t+' '+d).toLowerCase()})),...LESSONS.map((l,i)=>({id:l.id,t:l.t,d:l.sum,kind:'Lesson '+(i+1),all:plain([l.t,l.sum,l.body,...l.recap].join(' ')).toLowerCase(),heads:[...l.body.matchAll(/<h2>(.*?)<\/h2>/g)].map(m=>plain(m[1]).toLowerCase()).join(' ')}))];
+  index=index||[...GLOSSARY.map(([t,d])=>({id:'glossary',t,d,kind:'Glossary',all:(t+' '+d).toLowerCase()})),...TOPICS.map(t=>({id:t.id,t:t.h,d:t.sum,kind:'Path',all:plain([t.t,t.h,t.sum,...t.goals].join(' ')).toLowerCase()})),...[...LESSONS,...EXTRA].map((l,i)=>({id:l.id,t:l.t,d:l.sum,kind:i<LESSONS.length?'Lesson '+(i+1):l.part,all:plain([l.t,l.sum,l.body,...l.recap].join(' ')).toLowerCase(),heads:[...l.body.matchAll(/<h2>(.*?)<\/h2>/g)].map(m=>plain(m[1]).toLowerCase()).join(' ')}))];
   const found=index.filter(x=>w.every(y=>x.all.includes(y))).map(x=>[x,w.reduce((n,y)=>n+(x.t.toLowerCase().includes(y)?4:0)+((x.heads||'').includes(y)?2:0),0)]).sort((a,b)=>b[1]-a[1]).slice(0,10);
   if(!found.length){hits.textContent='Nothing found. Try another word.';return}
   for(const [x] of found){const a=document.createElement('a');a.href=`${root}lessons/${x.id}.html`;a.dataset.id=x.id;for(const [tag,s] of [['small',x.kind],['b',x.t],['span',x.d]]){const e=document.createElement(tag);e.textContent=s;a.append(e)}hits.append(a)}
@@ -78,16 +82,18 @@ function contents(){
   document.querySelectorAll('article h2[id]').forEach(h=>spy.observe(h));
 }
 /* build.js wrote this page already. Draw it again only if it differs: the home page shows progress. */
-let shown=page,started=false;
+let shown=page,started=false,drawn=topicOf(page,'');
 function show(id){
-  const l=LESSONS.find(x=>x.id===id);
-  const fresh=id!==shown;
-  if(id!==shown||id==='home')view.innerHTML=pages(root,done)(id);
+  const l=byId(id),fresh=id!==shown;
+  if(TOPICS.some(t=>t.id===id))follow(id);
+  const topic=topicOf(id,following),again=fresh||topic!==drawn;
+  if(again||id==='home'||id===topic)view.innerHTML=pages(root,done,topic,following)(id);
+  drawn=topic;
   if(id!==shown){document.title=pageTitle(id);scrollTo(0,0);view.focus({preventScroll:true})}
-  shown=id;document.body.dataset.page=id;drawer(false);if(l&&(fresh||!started)){started=true;start(l)}
+  shown=id;document.body.dataset.page=id;drawer(false);if(l&&(again||!started)){started=true;start(l)}
   step(fresh);document.title=(part==='lab'?'Lab: ':part==='quiz'?'Quiz: ':'')+pageTitle(id);menu(id);contents();
 }
-const wanted=()=>{const h=location.hash.slice(1).split('/')[0];return h==='glossary'||LESSONS.some(l=>l.id===h)?h:page};
+const wanted=()=>{const h=location.hash.slice(1).split('/')[0];return h==='glossary'||byId(h)||TOPICS.some(t=>t.id===h)?h:page};
 if(self!==top){
   /* Inside a frame, stay in one file and switch pages with the hash. */
   document.body.classList.add('framed');
@@ -97,6 +103,6 @@ if(self!==top){
   /* Old links such as index.html#basics go to the page of that lesson. */
   const go=()=>{const w=wanted();if(w!==page){location.replace(`${root}lessons/${w}.html${location.hash.includes('/')?'#the-'+location.hash.split('/')[1]:''}`);return true}};
   addEventListener('hashchange',()=>{if(!go())show(page)});if(!go())show(page);
-  addEventListener('pageshow',e=>{if(e.persisted&&page==='home'){try{done=JSON.parse(localStorage.getItem(KEY))||{}}catch(x){}show(page)}});
+  addEventListener('pageshow',e=>{if(e.persisted&&(page==='home'||page===drawn)){try{done=JSON.parse(localStorage.getItem(KEY))||{};following=localStorage.getItem(TKEY)||''}catch(x){}show(page)}});
 }
 }

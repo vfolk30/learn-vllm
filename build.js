@@ -3,7 +3,7 @@
 const fs=require('fs'),read=f=>fs.readFileSync(f,'utf8');
 process.chdir(__dirname);
 const SITE='https://vfolk30.github.io/learn-vllm/';
-const {LESSONS,pages,pageTitle,icon}=new Function(read('lessons.js')+read('pages.js')+';return{LESSONS,pages,pageTitle,icon}')();
+const {LESSONS,EXTRA,TOPICS,byId,topicOf,pages,pageTitle,icon}=new Function(read('lessons.js')+read('pages.js')+';return{LESSONS,EXTRA,TOPICS,byId,topicOf,pages,pageTitle,icon}')();
 /* The text that search engines show under the title. */
 const ABOUT={
 home:'A free vLLM tutorial for beginners: 23 lessons, browser labs and Colab notebooks on the KV cache, batching, GPU sizing, load testing and Kubernetes.',
@@ -30,9 +30,14 @@ upgrade:'Upgrade NVIDIA GPU drivers without downtime: a canary, waves and a roll
 troubleshooting:'Fix eight broken GPU and vLLM systems from their commands and logs, in a safe browser lab.',
 dynamo:'Separate prefill from decode: how NVIDIA Dynamo coordinates many vLLM engines, and when it is worth it.',
 project:'Design a complete LLM service in one written plan: load, memory, GPUs, security, deployment and monitoring.',
+'just-curious':'How does a chatbot write its answer? Three short lessons with labs on tokens, models, GPUs and why the text appears word by word.',
+'run-a-model':'Run your own language model with vLLM: nine lessons to start a server, choose a model, test it and pick the right GPU.',
+'vllm-engine':'How the vLLM engine works: a free path of 9 short lessons with labs on the scheduler, the KV cache, the startup log and the settings.',
+'tune-engine':'Read the vLLM startup log and choose max-model-len, max-num-seqs and other engine settings, with a lab that has four broken servers.',
 glossary:'Short, plain explanations of vLLM, GPU and LLM inference words, from batching and KV cache to TTFT and weights.'};
 const q=s=>s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 const search=read('index.html').match(/<meta name="claude:search"[^>]*>/)[0];
+const make=(root,id)=>pages(root,{},topicOf(id,''));
 const url=id=>SITE+(id==='home'?'':`lessons/${id}.html`);
 function page(id,root=id==='home'?'':'../',body=''){
   const t=q(pageTitle(id)),d=q(ABOUT[id]),a=k=>`href="${root}${k==='home'?'index.html':`lessons/${k}.html`}" data-id="${k}"`;
@@ -60,8 +65,8 @@ ${id==='home'?search+'\n':''}<meta name="description" content="${d}">
 <button id="find" type="button" aria-label="Search">${icon('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',18)}<span>Search</span><kbd>/</kbd></button>
 <nav aria-label="Main"><a ${a('home')}>Lessons</a><a ${a('glossary')}>Glossary</a><a href="https://github.com/vfolk30/learn-vllm">GitHub</a></nav><button class="ic" id="theme" type="button" aria-label="Switch between light and dark">${icon('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/>')}</button></header>
 <div id="shade"></div>
-<div class="shell"><nav id="side" tabindex="-1" aria-label="Lessons">${pages(root).nav(id)}</nav>
-<main id="view" tabindex="-1">${body||pages(root)(id)}</main></div>
+<div class="shell"><nav id="side" tabindex="-1" aria-label="Lessons">${make(root,id).nav(id)}</nav>
+<main id="view" tabindex="-1">${body||make(root,id)(id)}</main></div>
 <dialog id="search" aria-label="Search the course"><form><input id="q" type="search" placeholder="Search lessons and words" aria-label="Search lessons and words" autocomplete="off"><button class="x" type="button">Close</button></form><div id="hits" aria-live="polite"></div></dialog>
 <footer class="foot"><p>${FOOT}</p></footer>
 <script src="${root}lessons.js"></script>
@@ -72,12 +77,15 @@ ${id==='home'?search+'\n':''}<meta name="description" content="${d}">
 `;
 }
 const FOOT=read('index.html').match(/<footer class="foot"><p>([\s\S]*?)<\/p>/)[1];
-const ids=['home',...LESSONS.map(l=>l.id),'glossary'];
+const ids=['home',...LESSONS.map(l=>l.id),...TOPICS.map(t=>t.id),...EXTRA.map(l=>l.id),'glossary'];
 for(const id of ids)if(!ABOUT[id])throw Error('No description for '+id);
 /* Lesson numbers in the text must follow the order of the lessons. "needs" lists what each later lesson builds on. */
 const needs={routing:['gateway'],cost:['sizing','parallelism','routing'],security:['first-server','gateway','routing'],deploy:['first-server','security'],monitoring:['scheduler','loadtest','deploy'],operations:['scheduler','deploy'],upgrade:['deploy'],troubleshooting:['scheduler','deploy','upgrade'],dynamo:['prompt-journey','memory-bound','gateway']};
 for(const [id,want] of Object.entries(needs)){const nr=x=>LESSONS.findIndex(l=>l.id===x)+1,has=(LESSONS[nr(id)-1].pre.match(/\d+/g)||[]).map(Number);
   if(want.map(nr).join()!==has.join())throw Error(`Lesson "${id}" names lessons ${has}, but should name ${want.map(nr)}`)}
+/* A path must use lessons that exist, in the order of the course. */
+for(const t of TOPICS){const n=t.items.map(([id])=>{if(!byId(id))throw Error('No lesson '+id+' in topic '+t.id);return LESSONS.findIndex(l=>l.id===id)}).filter(i=>i>=0);
+  if(n.some((x,i)=>i&&x<n[i-1]))throw Error('The lessons of topic '+t.id+' are not in order')}
 fs.mkdirSync('lessons',{recursive:true});
 const out=Object.fromEntries(ids.map(id=>[id==='home'?'index.html':`lessons/${id}.html`,page(id)]));
 for(const [f,s] of Object.entries(out))fs.writeFileSync(f,s);

@@ -4,7 +4,7 @@
 
 A free, hands-on course on how vLLM serves language models: the request path, the KV cache, GPU sizing, parallelism, load testing, answer quality, gateways, security, deployment and monitoring.
 
-There are 23 lessons, a glossary, 14 interactive labs and 4 notebooks. Plan about 10 hours, plus 4 to practise on a real server. These are estimates. The labs run in the browser and need no GPU. To run a real vLLM server without your own GPU, use the [Google Colab notebook](https://colab.research.google.com/github/vfolk30/learn-vllm/blob/main/notebooks/first-vllm-server.ipynb).
+There are 23 lessons, a glossary, 15 interactive labs and 4 notebooks. Plan about 10 hours, plus 4 to practise on a real server. These are estimates. The labs run in the browser and need no GPU. To run a real vLLM server without your own GPU, use the [Google Colab notebook](https://colab.research.google.com/github/vfolk30/learn-vllm/blob/main/notebooks/first-vllm-server.ipynb).
 
 ## Start
 
@@ -21,6 +21,12 @@ Then open http://localhost:8080.
 ## Lessons
 
 New to this? Start at lesson 1 and go in order. Each lesson says what you should know first.
+
+You do not need all of it. Choose a path, and the menu shows only the lessons that you need:
+
+- [Just curious](https://vfolk30.github.io/learn-vllm/lessons/just-curious.html): how a chatbot writes its answer. 3 lessons, about 70 minutes.
+- [Run a model](https://vfolk30.github.io/learn-vllm/lessons/run-a-model.html): start a server, test it and choose a GPU. 9 lessons, about 3 hours.
+- [vLLM engine](https://vfolk30.github.io/learn-vllm/lessons/vllm-engine.html): how the engine works and how to tune it. 9 lessons, about 4 hours. One of them, about the startup log and the settings, is not in the numbered course.
 
 **Beginner**
 

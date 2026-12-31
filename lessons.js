@@ -1,5 +1,6 @@
 /* Course content. Edit the text here; course.js draws it.
-   Each lesson: id, part, t(itle), min(utes), sum(mary), pre(requisites), goals, body (HTML, ``` for code), lab, steps, ex(ercises), quiz (a = index of the right option), recap. */
+   Each lesson: id, part, t(itle), min(utes), sum(mary), pre(requisites), goals, body (HTML, ``` for code), lab, steps, ex(ercises), quiz (a = index of the right option), recap, mistake (optional: a common mistake).
+   EXTRA holds lessons outside the numbered course, and TOPICS the paths through the lessons. */
 const PARTS=[
   "Part 1: Beginner",
   "Part 2: Choosing GPUs",
@@ -45,6 +46,7 @@ ex:[
   `<p><b>FP16: no.</b> The weights alone take all 16 GB. vLLM must also keep the text of each user in GPU memory, and there is no room left for it.</p><p><b>FP8: yes.</b> The weights take 8 GB, and most of the other 8 GB is free for the text of the users.</p>`],
   ["You copied a model file to a computer with a GPU. Why can it not answer questions yet?",
   `<p>The file only holds the weights. Something must load them into GPU memory, turn your question into tokens, run the calculation for each new token, and turn the tokens back into words. That is the work of an inference server such as vLLM.</p>`]],
+mistake:"Calling vLLM a model. vLLM is the program that runs a model. The model is a set of files that you choose.",
 quiz:[
   {"q":"A company uses a finished model to summarise 10,000 documents overnight. What kind of work is this?","o":["Training","Inference, as a batch job","Fine-tuning"],"a":1,"why":"The model is used and its weights do not change. Nobody waits for a single answer, so it is a batch job."},
   {"q":"What does a language model produce at each step?","o":["The next token","The next full sentence","The complete answer at once"],"a":0,"why":"It repeats this until the answer is complete."},
@@ -96,6 +98,7 @@ ex:[
   `<p>1 / 50 = 0.02 seconds, or 20 ms. Eight decode steps take about 0.16 seconds.</p>`],
   ["A user pastes a 50-page document and asks for one word. Which phase dominates?",
   `<p>Prefill. There are many tokens to read and almost none to write, so the user feels a long time to first token.</p>`]],
+mistake:"Thinking that a long prompt only delays the first word. It also takes room in the KV cache until the answer ends, so fewer other users fit.",
 quiz:[
   {"q":"Which phase produces the first token of the answer?","o":["Decode","Prefill","Turning text into tokens"],"a":1,"why":"Prefill ends by choosing the first token. Decode writes the ones after it."},
   {"q":"What does the KV cache save?","o":["Finished answers to the same question","The weights of the layers used most","Results for tokens that were already read"],"a":2,"why":"Each new token looks back at the stored keys and values."},
@@ -146,6 +149,7 @@ ex:[
   `<p>You get a 401 error. The API server rejects the request before it reaches the engine, so the GPU does nothing.</p>`],
   ["Set <code>max_tokens</code> to 3 and send it again. What does <code>finish_reason</code> say? In Colab, use the box in step 6 and read \"Why it stopped\".",
   `<p>It says <code>length</code>: the answer was cut off by your limit. When the model ends by itself it says <code>stop</code>.</p>`]],
+mistake:"Restarting the server because the GPU memory looks full while nobody uses it. vLLM reserves the memory for the cache when it starts. This is normal.",
 quiz:[
   {"q":"Why can many OpenAI client programs talk to vLLM?","o":["vLLM passes the requests on to OpenAI","vLLM uses the same request format","The client contains a copy of the model"],"a":1,"why":"Only the address, key and model name change."},
   {"q":"What does max_tokens do?","o":["It sets the exact length of the answer","It limits the length of the prompt","It limits the length of the answer"],"a":2,"why":"It is a cap. The model may stop earlier."}],
@@ -223,6 +227,7 @@ ex:[
   `<p>4,800 / 70 = about 69 tokens per second.</p>`],
   ["Your model is memory-bound and too slow for one user. Name two changes that help.",
   `<p>Use a GPU with faster memory, or make the weights smaller with quantisation. Splitting the model over several GPUs also adds bandwidth. A chip with faster arithmetic alone does not help.</p>`]],
+mistake:"Buying a GPU that calculates faster to speed up one user. That user waits for memory. Faster memory or smaller weights help.",
 quiz:[
   {"q":"A colleague says that decode is memory-bound. What does that mean?","o":["The GPU memory is full","The model does not fit on the GPU","The arithmetic waits while data is read from memory"],"a":2,"why":"It is about the speed of reading memory, not about how full the memory is."},
   {"q":"Decode for a single user is usually limited by…","o":["Memory bandwidth","Arithmetic speed","Network speed"],"a":0,"why":"The weights are read again for every token."},
@@ -272,6 +277,7 @@ watch -n1 'curl -s localhost:8000/metrics | grep -E "^vllm:(num_requests_(runnin
 \`\`\`<p>Raise the concurrency and note when throughput stops growing.</p><p>Colab users can run step 7 of the notebook instead. One run on a free T4 gave 19 tokens per second for 1 user, 151 for 8 and 554 for 32. The last user waited 7.4 seconds instead of 6.6.</p>`],
   ["Metrics show many waiting requests, a cache at 98% and rising preemptions. What do you try?",
   `<p>The cache is the limit. Allow less concurrency (<code>--max-num-seqs</code>), shorten the context (<code>--max-model-len</code>), give vLLM more GPU memory if you limited it with <code>--gpu-memory-utilization</code>, or add a GPU.</p>`]],
+mistake:"Treating a full cache alone as a fault. A busy, healthy server can fill its cache. It is a problem when the queue or the preemptions keep rising too.",
 quiz:[
   {"q":"Running answers slow down each time a long prompt arrives. What could you try?","o":["A smaller token budget per step","A longer context for each user","A second model on the same GPU"],"a":0,"why":"Each step then takes a smaller part of the long prompt, so the running answers wait less. The long prompt itself takes longer."},
   {"q":"The cache is full and a running request needs a block. What does vLLM do by default?","o":["It returns an error to the newest user","It moves some of the weights to the CPU","It preempts one and recomputes it later"],"a":2,"why":"Users see slower answers rather than errors."},
@@ -323,6 +329,7 @@ vllm bench serve --model Qwen/Qwen2.5-1.5B-Instruct \\
 \`\`\`<p>Compare "Request throughput" with "Request goodput". Goodput counts only the requests that met both limits. Repeat with rates of 8, 16 and 32, and find the bend.</p>`],
   ["A service gets 12 requests per second and each takes 10 seconds. One copy handles 40 at once within the target. How many copies do you need, if one of them may fail?",
   `<p>12 x 10 = 120 in progress. 120 / 40 = 3 copies must always work. One of them may fail, so run one more: 4 copies.</p>`]],
+mistake:"Testing with one user and calling the result the speed of the server. It only shows the best case.",
 quiz:[
   {"q":"p95 time to first token is 2 seconds. What does that mean?","o":["The average request starts after 2 seconds","95 of 100 requests start within 2 seconds","95 requests start in every 2 seconds"],"why":"One request in twenty waits longer than that.","a":1},
   {"q":"There are 3 requests per second and each takes 20 seconds. How many are in progress?","o":["7","23","60"],"why":"3 x 20 = 60.","a":2},
@@ -480,6 +487,7 @@ ex:[
   `<p>One node has 975 GB, which is too little. Two nodes have 1,950 GB. Use TP8 inside each node and PP2 between them. Check: 1,400 / (8 x 2) = 87.5 GB on each GPU, which is less than 121.9. About 550 GB is left for the cache.</p>`],
   ["<b>Halfway project.</b> Plan a service on one page, using lessons 1 to 11.",
   `<p><b>The brief:</b> a help desk needs 2 requests per second at peak. Each request has 3,000 tokens in and 300 out, and takes about 12 seconds. The model has 32 billion parameters in FP8, and needs 262,144 bytes of cache per token. You can buy GPUs with 80 GB. Plan with 90% of the memory, minus 5 GB, and make sure that one GPU can fail. Write down the weights, the requests in progress, the cache, the number of GPUs and one target. Then read on.</p><ol><li><b>Weights:</b> 32 x 1 = 32 GB.</li><li><b>In progress:</b> 2 x 12 = 24.</li><li><b>Cache:</b> each request uses 3,000 + 300 = 3,300 tokens. 24 x 3,300 x 262,144 bytes = about 21 GB.</li><li><b>GPUs:</b> usable memory is 80 x 0.9 - 5 = 67 GB, and 32 + 21 = 53 GB. One GPU has enough memory. Buy two, so that one can fail.</li><li><b>Target:</b> for example, p95 first token under 2 seconds at 2 requests per second. A load test must confirm that one GPU can do it.</li></ol><p>If your numbers match, you are ready for part 3. If the cache was the hard part, look at lesson 6 again.</p>`]],
+mistake:"Adding copies because the model does not fit. Every copy needs all the weights. Split the model first, then add copies.",
 quiz:[
   {"q":"Why keep tensor parallelism inside one node?","o":["The GPUs exchange data in every layer","The GPUs must share one power supply","The weights are copied to each GPU"],"a":0,"why":"Frequent exchanges need the fastest link."},
   {"q":"How many GPUs does TP8 with PP2 and three copies need?","o":["13","24","48"],"a":2,"why":"8 x 2 x 3 = 48."},
@@ -545,6 +553,7 @@ ex:[
    "<p>In the first notebook, start the server again with <code>start_server(MODEL, \"--enable-auto-tool-choice\", \"--tool-call-parser\", \"hermes\")</code>. Then run this, after the first two lines of the JSON example:</p>\`\`\`\nimport json\n\ndef order_status(order):\n    return {\"4471\": \"shipped\"}.get(str(order), \"not found\")\n\ntools = [{\"type\": \"function\", \"function\": {\n    \"name\": \"order_status\", \"description\": \"Look up the status of an order\",\n    \"parameters\": {\"type\": \"object\", \"properties\": {\"order\": {\"type\": \"integer\"}}, \"required\": [\"order\"]}}}]\nmessages = [{\"role\": \"user\", \"content\": \"Where is my order 4471?\"}]\n\nfirst = client.chat.completions.create(model=\"vllm-learn\", messages=messages, tools=tools, temperature=0).choices[0].message\nif first.tool_calls:\n    call = first.tool_calls[0]\n    print(\"The model asks for:\", call.function.name, call.function.arguments)\n    if call.function.name == \"order_status\":\n        result = order_status(json.loads(call.function.arguments)[\"order\"])\n        messages += [first, {\"role\": \"tool\", \"tool_call_id\": call.id, \"content\": result}]\n        print(client.chat.completions.create(model=\"vllm-learn\", messages=messages, tools=tools, temperature=0).choices[0].message.content)\nelse:\n    print(\"No tool was used:\", first.content)\n\`\`\`<p>You should see the request for the tool first, and then an answer that uses \"shipped\". If the model answers without the tool, that is a normal mistake of a small model. Try a clearer question.</p>"],
   ["Your chat service is quiet at night and full during the day. When would speculative decoding help?",
    "<p>At night. With few users, decode is memory-bound and there is arithmetic to spare for guesses. During the day the arithmetic is busy, so wrong guesses take time from other users. Test it at your real load.</p>"]],
+mistake:"Testing speculative decoding with one user only. With many users, the GPU has little arithmetic to spare, and the gain can disappear.",
 quiz:[
   {"q":"What does a JSON schema guarantee when the answer is complete?","o":["The values are correct","The form is correct","The answer is short"],"a":1,"why":"The model can still put a wrong order number in the right field."},
   {"q":"Who runs the tool in tool calling?","o":["Your app","The model","The GPU worker"],"a":0,"why":"The model only writes the name of the tool and its arguments."},
@@ -1111,6 +1120,93 @@ recap:[
   "Give every number a source.",
   "Check memory and speed separately.",
   "Test failure before your users do."]}
+];
+/* Lessons that belong to a topic but not to the numbered course. */
+const EXTRA=[
+{id:"tune-engine",part:"Extra lesson",t:"Read the startup log and choose the settings",min:25,
+sum:"See what vLLM worked out about your GPU, then change the one setting that fixes your problem.",
+pre:"Lesson 6: the KV cache and the scheduler. Lesson 7: how to test a server under load.",
+goals:[
+  "Find the weights, the cache and the start time in the log",
+  "Check the log against your own calculation",
+  "Choose which of five settings to change, and in which direction"],
+body:`<h2>What the log tells you</h2><p>When vLLM starts, it writes messages in the terminal: the <b>startup log</b>. Most lines do not matter to you. These four do. The example is a calculated one, for Mistral 7B in FP16 on a GPU with 24 GiB of memory:</p>
+\`\`\`
+Model loading took 13.5 GiB memory and 41.236502 seconds
+Available KV cache memory: 8.0 GiB
+GPU KV cache size: 65,536 tokens, Maximum concurrency for 8,192 tokens per request: 8.00x
+init engine (profile, create kv cache, warmup model) took 38.10 s
+\`\`\`
+<p>The log counts in <b>GiB</b>. One GiB is 1,073,741,824 bytes, a little more than a GB (1,000,000,000 bytes).</p>
+<div class="scroll"><table><tr><th>In the log</th><th>What it means</th><th>Check it yourself</th></tr><tr><td>Model loading took</td><td>Memory for the weights</td><td>7.25 billion weights x 2 bytes = 14.5 GB, which is 13.5 GiB</td></tr><tr><td>Available KV cache memory</td><td>What is left for the cache</td><td>24 - 13.5 = 10.5 GiB. Here, 2.5 GiB of that is needed for other work, so 8 GiB is left</td></tr><tr><td>GPU KV cache size</td><td>How many tokens fit in the cache</td><td>8 GiB / 131,072 bytes per token (lesson 6) = 65,536 tokens</td></tr><tr><td>Maximum concurrency</td><td>How many requests of the longest length fit</td><td>65,536 / 8,192 = 8</td></tr><tr><td>init engine took</td><td>The part of a start after the weights are loaded</td><td>Add the loading time to see what a restart costs you</td></tr></table></div>
+<p>If your own result is very different, one of your assumptions is wrong. Find out which one before you buy a GPU.</p>
+<h2>8.00x does not mean 8 users</h2><p>It means 8 requests that each use the full 8,192 tokens. Most requests are shorter. If yours use 2,000 tokens, 65,536 / 2,000 = 32.8, so 32 fit at the same time.</p>
+<h2>Five settings that matter</h2><div class="scroll"><table><tr><th>Setting</th><th>What it sets</th><th>If you leave it out</th></tr><tr><td><code>--max-model-len</code></td><td>The longest request: prompt and answer together</td><td>The longest length the model was made for</td></tr><tr><td><code>--max-num-seqs</code></td><td>The most requests that run at the same time</td><td>256 on most smaller GPUs, 1,024 on an H100</td></tr><tr><td><code>--max-num-batched-tokens</code></td><td>The token budget of one step</td><td>2,048 on most smaller GPUs, 8,192 on an H100</td></tr><tr><td><code>--gpu-memory-utilization</code></td><td>The share of GPU memory that vLLM may use</td><td>On NVIDIA GPUs, vLLM measures what is free and uses it</td></tr><tr><td><code>--tensor-parallel-size</code></td><td>The number of GPUs that share one model</td><td>1</td></tr></table></div>
+<p>A shorter <code>--max-model-len</code> does <b>not</b> make the cache bigger. The cache still holds 65,536 tokens. Only the longest request that you allow gets shorter.</p>
+<p>Leave <code>--gpu-memory-utilization</code> out, unless another program needs memory on the same GPU. A lower value takes memory away from the cache.</p>
+<h2>Which one should I change?</h2><p>Start from what you see, not from the setting:</p><div class="scroll"><table><tr><th>What you see</th><th>Why</th><th>Try first</th></tr><tr><td>The server stops with "No available memory for the cache blocks"</td><td>The weights take all the memory</td><td>FP8 or 4-bit weights, a bigger GPU, or two GPUs</td></tr><tr><td>The server stops with "To serve at least one request with the model's max seq len..."</td><td>One request of the longest length is bigger than the cache</td><td>A lower <code>--max-model-len</code>. With <code>auto</code>, vLLM chooses the longest length that fits</td></tr><tr><td>Preemptions keep rising</td><td>Too many requests run for this cache</td><td>A lower <code>--max-num-seqs</code>, so that new requests wait in the queue. To serve more users, make room: smaller weights or another copy</td></tr><tr><td>Requests wait, but the cache is half empty</td><td>The limit on running requests is too low</td><td>A higher <code>--max-num-seqs</code></td></tr><tr><td>Answers stutter when a long prompt arrives</td><td>The prompt takes most of each step</td><td>A lower <code>--max-num-batched-tokens</code></td></tr></table></div>
+<h2>Change one thing at a time</h2><ol><li>Write down the settings and the result of your load test.</li><li>Change <b>one</b> setting.</li><li>Run the same load test again.</li><li>Keep the change only if you are closer to your target.</li></ol><p>If you change three settings at once, you will not know which one helped.</p>
+<p class="ver"><b>Depends on your version.</b> The messages and the values were checked in the source code of vLLM 0.36.0. Other versions can use other words, and the order of the lines can differ.</p>`,
+mistake:"Setting <code>--gpu-memory-utilization</code> to 0.9 because an older guide says so. On an NVIDIA GPU, the current version then gives you a smaller cache than with no setting at all.",
+lab:"tune-the-engine",labName:"repair four servers",
+steps:[
+  ["Choose problem 1. The server does not start. Which setting do you change?","Lower the longest request to 65,536 tokens or less. The cache is 8 GiB and holds 65,536 tokens, but one request of 131,072 tokens would need 16 GiB."],
+  ["Choose problem 2. Why does a shorter request not help here?","The weights alone need 13.5 of the 16 GiB, and the other work needs the rest. There is no room for any cache. Smaller weights help: FP8 or 4-bit."],
+  ["Choose problem 3. First stop the preemptions. Then find a way to serve all 60 users at once.","With at most 32 running requests, the preemptions stop, but 28 users wait. FP8 weights make room for 60 requests. Set the limit to 64 or more, so that they may all run."],
+  ["Choose problem 4. The cache is half empty, but users wait. What is the limit?","The highest number of running requests, 16. Raise it to 32 and all 30 users run."]],
+ex:[
+  ["The log says 131,072 tokens and a longest length of 16,384. Which number stands before the x?","131,072 / 16,384 = 8, so the log says 8.00x."],
+  ["In the same server, a normal request uses 3,000 tokens. How many fit at the same time?","131,072 / 3,000 = 43.7, so 43. Always round down."]],
+quiz:[
+  {q:"The log says \"Maximum concurrency for 8,192 tokens per request: 8.00x\". What does it mean?",o:["The server accepts only 8 users","8 requests of the longest length fit in the cache","The server is 8 times faster"],a:1,why:"Shorter requests need less cache, so more of them fit."},
+  {q:"You lower --max-model-len from 8,192 to 4,096. What happens to the cache?",o:["It holds twice as many tokens","It holds half as many tokens","It holds the same number of tokens"],a:2,why:"The memory for the cache does not change. Only the longest allowed request is shorter."},
+  {q:"Preemptions keep rising. What do you try first, without new hardware?",o:["Lower --max-num-seqs","Raise --max-num-seqs","Restart the server every hour"],a:0,why:"Fewer requests run together, so the cache no longer runs out. The others wait in the queue."}],
+recap:[
+  "The startup log shows the weights, the cache in tokens and how many of the longest requests fit.",
+  "Calculate the same numbers yourself and compare.",
+  "Start from what you see, change one setting, and test again."]}
+];
+/* Paths through the course for one goal. The home page shows a card for each one. Each item is a lesson and the reason it is in the path.
+   notes fill the gap when a lesson needs something from a lesson that the path skips. */
+const TOPICS=[
+{id:"just-curious",t:"Just curious",who:"Just curious",h:"How a chatbot writes its answer",
+sum:"Find out how a chatbot writes its answer, one word at a time.",
+goals:["Explain what a language model is","Follow a question from your keyboard to the answer","Say why the answer appears word by word"],
+items:[
+  ["basics","What a model is, and why it needs a GPU."],
+  ["prompt-journey","What happens to your question, step by step."],
+  ["memory-bound","Why the answer appears word by word, and what makes it slow."]],
+notes:{}},
+{id:"run-a-model",t:"Run a model",who:"I want to run a model",h:"Run your own model with vLLM",
+sum:"Start a server, test it and choose a GPU.",
+goals:["Start a vLLM server and ask it questions","Choose a model that fits your task and your GPU","Test its speed and the quality of its answers","Calculate which GPU you need"],
+items:[
+  ["basics","The few words you need first."],
+  ["prompt-journey","What the server does with a question."],
+  ["first-server","Start a real server, free in your browser."],
+  ["choose-model","Find a model that fits your task."],
+  ["memory-bound","Why answers are slow, and what helps."],
+  ["scheduler","What happens when many people ask at once."],
+  ["loadtest","How many people your server can serve."],
+  ["quality","Whether a smaller model is still good enough."],
+  ["sizing","Which GPU you need."]],
+notes:{}},
+{id:"vllm-engine",t:"vLLM engine",who:"I want to understand the engine",h:"How the vLLM engine works",
+sum:"Follow a prompt through the engine, find its limits and tune it.",
+goals:["Explain what happens between a prompt and its answer","Calculate how many requests fit on a GPU","Read the startup log and the metrics","Choose the right setting when the server is slow or does not start"],
+items:[
+  ["basics","The few words you need first."],
+  ["prompt-journey","The parts of the engine, and what each one does."],
+  ["first-server","Start the engine yourself and see it answer."],
+  ["memory-bound","Why writing an answer is slow, and why more users help."],
+  ["scheduler","Who runs, who waits, and how the memory is shared."],
+  ["loadtest","How to measure the engine before you change it."],
+  ["tune-engine","What the engine tells you at the start, and what you can change."],
+  ["parallelism","What the engine does when one GPU is not enough."],
+  ["features","Exact formats, tools, adapters and faster answers."]],
+notes:{
+  parallelism:"<b>This path skips lessons 9 and 10.</b> You need three things from them. A <b>node</b> is one server, often with 8 GPUs. <b>NVLink</b> is the fast connection between the GPUs inside a node, and the network between nodes is much slower. <b>Usable memory</b> is the part of a GPU that is left for weights and cache.",
+  features:"<b>This path skips lesson 8.</b> You need one thing from it: a <b>test set</b> is a fixed list of questions with known answers. Run it before and after every change."}}
 ];
 const GLOSSARY=[
   ["Access group","A named set of models in LiteLLM that a key may use."],

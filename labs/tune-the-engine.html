@@ -1,0 +1,154 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Repair four servers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap">
+<style>
+
+:root {
+  --bg:#eef2f5; --panel:#ffffff; --ink:#14202b; --muted:#566676; --line:#d5dde4;
+  --accent:#0b6e8a; --accent-ink:#ffffff;
+  --ok:#1d7448; --ok-bg:#e2f2e9; --warn:#8f5b00; --warn-bg:#fcefd2; --crit:#b3261e; --crit-bg:#fae3e1; --info:#1b57a8; --info-bg:#e1ecfa; --idle:#6b7a88; --idle-bg:#edf1f4;
+  --mem:#1b57a8; --work:#1d7448; --pipe:#0b6e8a;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#0e151b; --panel:#151f28; --ink:#e5ecf2; --muted:#92a3b2; --line:#2a3946; --accent:#4fb3d1; --accent-ink:#06222c;
+  --ok:#62d09a; --ok-bg:#153325; --warn:#f0b64a; --warn-bg:#3a2d12; --crit:#ff8d84; --crit-bg:#3d1b19; --info:#80b6f6; --info-bg:#15294a; --idle:#93a3b1; --idle-bg:#1b2833;
+  --mem:#80b6f6; --work:#62d09a; --pipe:#4fb3d1; color-scheme:dark; } }
+:root[data-theme="dark"] {
+  --bg:#0e151b; --panel:#151f28; --ink:#e5ecf2; --muted:#92a3b2; --line:#2a3946; --accent:#4fb3d1; --accent-ink:#06222c;
+  --ok:#62d09a; --ok-bg:#153325; --warn:#f0b64a; --warn-bg:#3a2d12; --crit:#ff8d84; --crit-bg:#3d1b19; --info:#80b6f6; --info-bg:#15294a; --idle:#93a3b1; --idle-bg:#1b2833;
+  --mem:#80b6f6; --work:#62d09a; --pipe:#4fb3d1; color-scheme:dark; }
+* { box-sizing:border-box; }
+body { background:var(--bg); color:var(--ink); font:14px/1.5 var(--sans); margin:0; }
+.wrap { max-width:1040px; margin:0 auto; padding-block:22px 40px; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px)); display:flex; flex-direction:column; gap:16px; }
+h1 { font-size:24px; line-height:1.2; margin:0; letter-spacing:-0.01em; text-wrap:balance; }
+h2 { font-size:16px; margin:0 0 8px; } p { margin:0 0 8px; }
+.sub { color:var(--muted); max-width:70ch; margin-top:6px; } .muted { color:var(--muted); } .small { font-size:12px; }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; min-width:0; }
+.two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; }
+@media (max-width:760px) { .two { grid-template-columns:minmax(0,1fr); } }
+.presets { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.btn { font:inherit; font-weight:500; border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:6px; padding:7px 12px; cursor:pointer; }
+.btn:hover { border-color:var(--accent); } .btn[aria-pressed="true"] { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.f { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); margin-bottom:12px; min-width:0; } .f b { color:var(--ink); font-weight:600; }
+input[type=range] { width:100%; }
+input[type=number] { width:100%; font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+.diagram { width:100%; height:auto; display:block; }
+.diagram text { font-family:var(--sans); fill:var(--ink); font-size:13px; }
+.diagram .m { fill:var(--muted); font-size:12px; }
+.banner { border-radius:6px; padding:10px 12px; font-weight:500; margin:12px 0; }
+.banner.mem { background:var(--info-bg); color:var(--info); } .banner.cmp { background:var(--ok-bg); color:var(--ok); }
+.metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+.metric { border:1px solid var(--line); border-radius:6px; padding:8px 10px; min-width:0; }
+.metric .k { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+.metric .v { font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; line-height:1.3; } .metric .d { font-size:12px; color:var(--muted); }
+table { border-collapse:collapse; width:100%; font-size:13px; }
+th { text-align:left; font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); padding:6px 8px; border-bottom:1px solid var(--line); }
+td { padding:6px 8px; border-bottom:1px solid var(--line); } td.n { text-align:right; font-variant-numeric:tabular-nums; }
+.scroll { overflow-x:auto; }
+.chart text { font-family:var(--sans); fill:var(--muted); font-size:12px; } .chart .grid { stroke:var(--line); stroke-width:1; }
+.chart .bar { fill:var(--accent); } .chart .ref { stroke:var(--warn); stroke-width:2; stroke-dasharray:5 4; } .chart .lbl { fill:var(--ink); font-size:12px; font-weight:600; }
+.quote { border-left:3px solid var(--accent); padding:4px 12px; font-style:italic; margin-top:10px; }
+.rb { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:8px; }
+.banner.bad { background:var(--crit-bg); color:var(--crit); }
+:root { --s1:#257de0; --s2:#f47230; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --s1:#338ced; --s2:#e76624; } }
+:root[data-theme="dark"] { --s1:#338ced; --s2:#e76624; }
+@media (max-width:600px) { .plot .chart text { font-size:21px; } }
+.legend { display:flex; flex-wrap:wrap; gap:6px 18px; font-size:13px; margin-bottom:8px; } .legend i { display:inline-block; width:18px; height:3px; margin-right:7px; vertical-align:middle; } .legend .dash { background:none; border-top:2px dashed var(--ink); height:0; }
+.plot { position:relative; } .chart { width:100%; height:auto; display:block; touch-action:pan-y; }
+.tip { position:absolute; top:8px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 10px; font-size:13px; pointer-events:none; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; margin-bottom:10px; }
+.opts { display:flex; flex-wrap:wrap; gap:8px; } details summary { cursor:pointer; padding:8px 0; font-weight:500; } .btn { min-height:44px; }
+.lines{background:#0d2a25;color:#e8f5e0;border-radius:8px;padding:14px 16px;font:13px/1.7 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 14px}.lines .err{color:#ffb3a5}
+.meter{height:22px;border-radius:6px;background:var(--idle-bg);border:1px solid var(--line);overflow:hidden;display:flex;margin:4px 0 6px}.meter i{display:block;height:100%}
+.meter .w{background:var(--info)}.meter .o{background:var(--idle)}.meter .c{background:var(--ok)}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;margin-bottom:14px}.key i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px}
+.f{font-size:14px}.f select{font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--line);padding:6px 8px;width:100%}
+.metric .k{text-transform:none;letter-spacing:0;font-size:13px}.metric .d{font-size:13px}
+</style>
+<link rel="stylesheet" href="lab.css">
+
+<main class="wrap">
+  <header><h1>Repair four servers</h1>
+  <p class="sub">Each server has a problem. Read the log, change one setting and look again. This is a small calculation, not a real server: the model is Mistral 7B, and the other work of the GPU always takes 2.5 GiB.</p></header>
+  <section class="panel">
+    <h2>1. Choose a problem</h2>
+    <div class="presets" id="tabs"></div>
+    <p id="story" style="margin:0"></p>
+  </section>
+  <section class="panel">
+    <h2>2. Change the settings</h2>
+    <div class="grid" id="form"></div>
+    <button class="btn" id="reset" type="button">Reset this problem</button>
+  </section>
+  <section class="panel">
+    <h2>3. Read the result</h2>
+    <div id="verdict" aria-live="polite"></div>
+    <pre class="lines" id="log"></pre>
+    <h2>GPU memory</h2>
+    <div class="meter" id="meter"></div>
+    <div class="key" id="key"></div>
+    <div class="metrics" id="metrics"></div>
+  </section>
+</main>
+<script>
+const $=i=>document.getElementById(i),n=x=>x.toLocaleString('en-US'),GIB=2**30,PER=131072,OTHER=2.5;
+const FORMAT={FP16:13.5,FP8:6.75,'4-bit':3.4};
+const FIELDS=[
+  ['format','Number format of the weights',Object.keys(FORMAT)],
+  ['len','Longest request (--max-model-len)',[2048,4096,8192,16384,32768,65536,131072]],
+  ['seqs','Most running requests (--max-num-seqs)',[8,16,32,64,128,256]]];
+const CASES=[
+  {t:'1. It does not start',s:'A GPU with 24 GiB. The team wants very long documents, so somebody set the longest request to 131,072 tokens. Make the server start, without changing the weights.',mem:24,users:10,use:2000,set:{format:'FP16',len:131072,seqs:256},ok:(r,v)=>r.up&&v.format==='FP16',good:'The server starts, and all users are served.'},
+  {t:'2. No room for a cache',s:'A smaller GPU with 16 GiB. The server stops before it can create the cache. Make it start.',mem:16,users:10,use:2000,set:{format:'FP16',len:8192,seqs:256},ok:r=>r.up,good:'Smaller weights leave room for the cache. Before you use them, test the quality of the answers.'},
+  {t:'3. Many preemptions',s:'A GPU with 24 GiB. 60 users ask at the same time, and each request uses 2,000 tokens. First stop the preemptions. Then try to serve all 60 users at once.',mem:24,users:60,use:2000,set:{format:'FP16',len:8192,seqs:256},ok:r=>r.up&&!r.pre,good:'No more preemptions.'},
+  {t:'4. Users wait for no reason',s:'A GPU with 24 GiB. 30 users ask at the same time, and each request uses 2,000 tokens. Many wait, but the cache is half empty. Let all 30 run.',mem:24,users:30,use:2000,set:{format:'FP16',len:8192,seqs:16},ok:r=>r.up&&!r.wait&&!r.pre,good:'All 30 users run at the same time.'}];
+let k=0,v;
+const g=x=>String(+x.toFixed(2)).replace(/^(\d+)$/,'$1.0');
+function work(c,v){
+  const w=FORMAT[v.format],room=c.mem-w-OTHER;
+  if(room<=0)return{up:false,w,room:0,why:'No available memory for the cache blocks.'};
+  const tokens=Math.floor(room*GIB/PER),need=v.len*PER/GIB;
+  if(need>room)return{up:false,w,room,tokens,why:"To serve at least one request with the model's max seq len ("+v.len+'), ('+g(need)+' GiB KV cache is needed, which is larger than the available KV cache memory ('+g(room)+' GiB).'};
+  const fit=Math.floor(tokens/c.use),want=Math.min(c.users,v.seqs),run=Math.min(want,fit);
+  return{up:true,w,room,tokens,fit,run,wait:c.users-run,pre:want>fit,full:Math.min(1,run*c.use/tokens)};
+}
+function draw(){
+  const c=CASES[k],r=work(c,v),done=c.ok(r,v);
+  $('story').textContent=c.s;
+  document.querySelectorAll('#tabs button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));
+  $('verdict').innerHTML='<div class="banner '+(done?'cmp':'bad')+'">'+(done?'<b>Repaired.</b> '+c.good+(r.wait?' '+r.wait+' users still wait in the queue. To run more at once, make room in the cache.':''):!r.up?'<b>The server does not start.</b> Read the last line of the log.':r.pre?'<b>Preemptions keep rising.</b> The limit allows '+Math.min(c.users,v.seqs)+' running requests, but the cache has room for '+r.fit+'.':r.wait?'<b>'+r.wait+' users wait,</b> and the cache is '+Math.round(r.full*100)+'% full.':'<b>It works,</b> but the task asks for another way.')+'</div>';
+  const log=[];
+  log.push('Model loading took '+g(r.w)+' GiB memory');
+  if(r.room>0)log.push('Available KV cache memory: '+g(r.room)+' GiB');
+  if(r.up)log.push('GPU KV cache size: '+n(r.tokens)+' tokens, Maximum concurrency for '+n(v.len)+' tokens per request: '+(r.tokens/v.len).toFixed(2)+'x');
+  $('log').innerHTML=log.join('\n')+(r.up?'':'\n<span class="err">ValueError: '+r.why+'</span>');
+  const p=x=>Math.max(0,x/c.mem*100)+'%',other=Math.min(OTHER,c.mem-r.w);
+  $('meter').innerHTML='<i class="w" style="width:'+p(r.w)+'"></i><i class="o" style="width:'+p(other)+'"></i><i class="c" style="width:'+p(r.room)+'"></i>';
+  $('key').innerHTML='<span><i style="background:var(--info)"></i>Weights '+g(r.w)+' GiB</span><span><i style="background:var(--idle)"></i>Other work '+g(other)+' GiB</span><span><i style="background:var(--ok)"></i>KV cache '+(r.room>0?g(r.room):'0')+' GiB</span>';
+  $('metrics').innerHTML=(r.up?[['Running',r.run,'of '+c.users+' users'],['Waiting',r.wait,'in the queue'],['Cache in use',Math.round(r.full*100)+'%',r.fit+' of these requests fit'],['Preemptions',r.pre?'Rising':'None',r.pre?'the cache runs out':'the cache is big enough']]:[['Running',0,'the server is down'],['Waiting',c.users,'users get no answer']]).map(m=>'<div class="metric"><div class="k">'+m[0]+'</div><div class="v">'+m[1]+'</div><div class="d">'+m[2]+'</div></div>').join('');
+}
+function open(i){k=i;v={...CASES[i].set};
+  $('form').innerHTML=FIELDS.map(([id,t,o])=>'<label class="f"><span>'+t+'</span><select id="'+id+'">'+o.map(x=>'<option value="'+x+'"'+(x===v[id]?' selected':'')+'>'+(typeof x==='number'?n(x):x)+'</option>').join('')+'</select></label>').join('');draw()}
+$('tabs').innerHTML=CASES.map(c=>'<button class="btn" type="button">'+c.t+'</button>').join('');
+document.querySelectorAll('#tabs button').forEach((b,i)=>b.onclick=()=>open(i));
+$('form').addEventListener('change',e=>{const id=e.target.id;v[id]=id==='format'?e.target.value:+e.target.value;draw()});
+$('reset').onclick=()=>open(k);
+open(0);
+</script>
+
+<script>
+/* Course frame: report this page's height and follow the course theme. */
+(function(){
+  if(parent===window)return;
+  function send(){parent.postMessage({lab:1,height:Math.ceil(document.body.getBoundingClientRect().height)+4},"*");}
+  new ResizeObserver(send).observe(document.body);addEventListener("load",send);
+  addEventListener("message",function(e){if(e.source!==parent||!e.data||!("labTheme" in e.data))return;
+    if(e.data.labTheme)document.documentElement.dataset.theme=e.data.labTheme;else delete document.documentElement.dataset.theme;});
+})();
+</script>
+</body></html>
