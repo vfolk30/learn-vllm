@@ -1,0 +1,141 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Plan four services</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap">
+<style>
+
+:root {
+  --bg:#eef2f5; --panel:#ffffff; --ink:#14202b; --muted:#566676; --line:#d5dde4;
+  --accent:#0b6e8a; --accent-ink:#ffffff;
+  --ok:#1d7448; --ok-bg:#e2f2e9; --warn:#8f5b00; --warn-bg:#fcefd2; --crit:#b3261e; --crit-bg:#fae3e1; --info:#1b57a8; --info-bg:#e1ecfa; --idle:#6b7a88; --idle-bg:#edf1f4;
+  --mem:#1b57a8; --work:#1d7448; --pipe:#0b6e8a;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#0e151b; --panel:#151f28; --ink:#e5ecf2; --muted:#92a3b2; --line:#2a3946; --accent:#4fb3d1; --accent-ink:#06222c;
+  --ok:#62d09a; --ok-bg:#153325; --warn:#f0b64a; --warn-bg:#3a2d12; --crit:#ff8d84; --crit-bg:#3d1b19; --info:#80b6f6; --info-bg:#15294a; --idle:#93a3b1; --idle-bg:#1b2833;
+  --mem:#80b6f6; --work:#62d09a; --pipe:#4fb3d1; color-scheme:dark; } }
+:root[data-theme="dark"] {
+  --bg:#0e151b; --panel:#151f28; --ink:#e5ecf2; --muted:#92a3b2; --line:#2a3946; --accent:#4fb3d1; --accent-ink:#06222c;
+  --ok:#62d09a; --ok-bg:#153325; --warn:#f0b64a; --warn-bg:#3a2d12; --crit:#ff8d84; --crit-bg:#3d1b19; --info:#80b6f6; --info-bg:#15294a; --idle:#93a3b1; --idle-bg:#1b2833;
+  --mem:#80b6f6; --work:#62d09a; --pipe:#4fb3d1; color-scheme:dark; }
+* { box-sizing:border-box; }
+body { background:var(--bg); color:var(--ink); font:14px/1.5 var(--sans); margin:0; }
+.wrap { max-width:1040px; margin:0 auto; padding-block:22px 40px; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px)); display:flex; flex-direction:column; gap:16px; }
+h1 { font-size:24px; line-height:1.2; margin:0; letter-spacing:-0.01em; text-wrap:balance; }
+h2 { font-size:16px; margin:0 0 8px; } p { margin:0 0 8px; }
+.sub { color:var(--muted); max-width:70ch; margin-top:6px; } .muted { color:var(--muted); } .small { font-size:12px; }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; min-width:0; }
+.two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; }
+@media (max-width:760px) { .two { grid-template-columns:minmax(0,1fr); } }
+.presets { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.btn { font:inherit; font-weight:500; border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:6px; padding:7px 12px; cursor:pointer; }
+.btn:hover { border-color:var(--accent); } .btn[aria-pressed="true"] { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.f { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); margin-bottom:12px; min-width:0; } .f b { color:var(--ink); font-weight:600; }
+input[type=range] { width:100%; }
+input[type=number] { width:100%; font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+.diagram { width:100%; height:auto; display:block; }
+.diagram text { font-family:var(--sans); fill:var(--ink); font-size:13px; }
+.diagram .m { fill:var(--muted); font-size:12px; }
+.banner { border-radius:6px; padding:10px 12px; font-weight:500; margin:12px 0; }
+.banner.mem { background:var(--info-bg); color:var(--info); } .banner.cmp { background:var(--ok-bg); color:var(--ok); }
+.metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+.metric { border:1px solid var(--line); border-radius:6px; padding:8px 10px; min-width:0; }
+.metric .k { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+.metric .v { font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; line-height:1.3; } .metric .d { font-size:12px; color:var(--muted); }
+table { border-collapse:collapse; width:100%; font-size:13px; }
+th { text-align:left; font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); padding:6px 8px; border-bottom:1px solid var(--line); }
+td { padding:6px 8px; border-bottom:1px solid var(--line); } td.n { text-align:right; font-variant-numeric:tabular-nums; }
+.scroll { overflow-x:auto; }
+.chart text { font-family:var(--sans); fill:var(--muted); font-size:12px; } .chart .grid { stroke:var(--line); stroke-width:1; }
+.chart .bar { fill:var(--accent); } .chart .ref { stroke:var(--warn); stroke-width:2; stroke-dasharray:5 4; } .chart .lbl { fill:var(--ink); font-size:12px; font-weight:600; }
+.quote { border-left:3px solid var(--accent); padding:4px 12px; font-style:italic; margin-top:10px; }
+.rb { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:8px; }
+.banner.bad { background:var(--crit-bg); color:var(--crit); }
+:root { --s1:#257de0; --s2:#f47230; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --s1:#338ced; --s2:#e76624; } }
+:root[data-theme="dark"] { --s1:#338ced; --s2:#e76624; }
+@media (max-width:600px) { .plot .chart text { font-size:21px; } }
+.legend { display:flex; flex-wrap:wrap; gap:6px 18px; font-size:13px; margin-bottom:8px; } .legend i { display:inline-block; width:18px; height:3px; margin-right:7px; vertical-align:middle; } .legend .dash { background:none; border-top:2px dashed var(--ink); height:0; }
+.plot { position:relative; } .chart { width:100%; height:auto; display:block; touch-action:pan-y; }
+.tip { position:absolute; top:8px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 10px; font-size:13px; pointer-events:none; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; margin-bottom:10px; }
+.opts { display:flex; flex-wrap:wrap; gap:8px; } details summary { cursor:pointer; padding:8px 0; font-weight:500; } .btn { min-height:44px; }
+.f{font-size:14px}.f select{font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--line);padding:6px 8px;width:100%}
+.metric .k{text-transform:none;letter-spacing:0;font-size:13px}.metric .d{font-size:13px}
+.servers{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-bottom:14px}.server{border:1px solid var(--line);border-radius:8px;padding:10px}.server b{display:block;font-size:13px;margin-bottom:8px}
+.gpus{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.gpu{border:1px solid var(--line2,var(--line));border-radius:6px;padding:6px 2px;text-align:center;font-size:12px;line-height:1.35;color:var(--muted)}.gpu.on{color:#fff;border-color:transparent}.gpu.on span{display:block}
+.c0{background:#1b57a8}.c1{background:#1d7448}.c2{background:#8a4b00}.c3{background:#7a3a9a}.c4{background:#a32b45}.c5{background:#3f5560}
+.checks{list-style:none;padding:0;margin:0 0 14px}.checks li{padding:7px 0;border-bottom:1px solid var(--line)}.checks b.y{color:var(--ok)}.checks b.n{color:var(--crit)}
+</style>
+<link rel="stylesheet" href="lab.css">
+
+<main class="wrap">
+  <header><h1>Plan four services</h1>
+  <p class="sub">Choose TP, PP and the number of copies for each service. The lab does the arithmetic of the lesson. The traffic and the load test result are made up.</p></header>
+  <section class="panel">
+    <h2>1. Choose a service</h2>
+    <div class="presets" id="tabs"></div>
+    <p id="story" style="margin:0"></p>
+  </section>
+  <section class="panel">
+    <h2>2. Make a plan</h2>
+    <div class="grid" id="form"></div>
+    <p id="sum" style="font-weight:600;margin:0"></p>
+  </section>
+  <section class="panel">
+    <h2>3. Check the plan</h2>
+    <div id="verdict" aria-live="polite"></div>
+    <ul class="checks" id="checks"></ul>
+    <h2>Your servers</h2>
+    <div class="servers" id="servers"></div>
+    <p class="small muted" style="margin:0">Each colour is one copy of the model. Every server has 8 GPUs, joined by NVLink. The servers are joined by the slower network.</p>
+  </section>
+</main>
+<script>
+const $=i=>document.getElementById(i),n=x=>x.toLocaleString('en-US'),d1=x=>x.toFixed(1);
+const LLAMA={name:'Llama 3.3 70B in FP8',w:70.6,kv:327680},DEEP={name:'DeepSeek-V3 in FP8',w:671,kv:70272};
+const FIELDS=[['tp','TP: slices of every layer',[1,2,4,8,16]],['pp','PP: stages of layers',[1,2]],['dp','Copies (DP)',[1,2,3,4,5,6]]];
+const CASES=[
+  {t:'1. More users',m:LLAMA,box:141,users:40,ctx:8192,start:[1,1,1],best:2,s:'Llama 3.3 70B in FP8 has 70.6 GB of weights. The GPUs are H200, with 121.9 GB usable. 40 users need 8,192 tokens each, at the same time. Use as few GPUs as you can.'},
+  {t:'2. A large model',m:DEEP,box:141,users:120,ctx:4500,start:[1,1,1],best:8,s:'DeepSeek-V3 in FP8 has 671 GB of weights. The GPUs are H200, with 121.9 GB usable. 120 requests are in progress, with 4,500 tokens each. Make one copy fit.'},
+  {t:'3. Smaller GPUs',m:DEEP,box:80,users:120,ctx:4500,start:[8,1,1],best:16,s:'The same model and the same users, but now the GPUs have 80 GB, with 67 GB usable. One server is too small. Find a plan that fits and stays fast.'},
+  {t:'4. Traffic and a spare',m:DEEP,box:141,users:120,ctx:4500,peak:6,one:4,start:[8,1,1],best:32,s:'DeepSeek-V3 on H200 again. At peak, 6 requests arrive per second. In a load test, one copy could do 4. Plan with 70% of that, and make sure that one copy can fail.'}];
+let k=0,v;
+function draw(){
+  const c=CASES[k],use=c.box*.9-5,per=v.tp*v.pp,gpus=per*v.dp,share=c.m.w/per,fits=share<use,pool=per*use-c.m.w,room=fits?Math.floor(pool*1e9/(c.m.kv*c.ctx)):0,all=room*v.dp,far=v.tp>8;
+  const need=c.peak?Math.ceil(c.peak/(c.one*.7)):0,line=[];
+  line.push([fits,'Memory for the weights',d1(share)+' GB on each GPU, and '+d1(use)+' GB is usable']);
+  line.push([fits&&all>=c.users,'Room for the users',fits?'The cache of one copy is '+d1(pool)+' GB, for '+n(room)+' requests'+(v.dp>1?'. All copies: '+n(all):'')+'. Needed: '+c.users:'No cache, because the model does not fit']);
+  line.push([!far,'Fast connection',far?'TP16 needs two servers, so every layer waits for the network':'Every TP group stays inside one server, on NVLink'+(v.pp>1&&per>8?'. Only the step between the two stages crosses the network':'')]);
+  if(c.peak)line.push([v.dp>=need,'Enough for the peak',c.peak+' / ('+c.one+' x 0.7) = '+d1(c.peak/(c.one*.7))+', so '+need+' copies are needed'],[v.dp>need,'One copy can fail',v.dp>need?'There is a spare copy':'There is no spare copy']);
+  const ok=line.every(l=>l[0]),small=v.pp>1&&per<=8,done=ok&&!small&&gpus<=c.best;
+  $('story').textContent=c.s;
+  document.querySelectorAll('#tabs button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));
+  $('sum').textContent='TP'+v.tp+' × PP'+v.pp+' × '+v.dp+(v.dp>1?' copies':' copy')+' = '+gpus+(gpus>1?' GPUs':' GPU')+' in '+Math.ceil(gpus/8)+(gpus>8?' servers':' server');
+  $('verdict').innerHTML='<div class="banner '+(done?'cmp':'bad')+'">'+(done?'<b>A good plan.</b> It passes every check with the fewest GPUs.':!ok?'<b>Not yet.</b> '+line.find(l=>!l[0])[1]+': this check fails.':small?'<b>It fits, but use TP here.</b> Inside one server NVLink is fast enough for TP, and then all GPUs of a copy work on each token at the same time.':'<b>It works, but it uses more GPUs than needed.</b> Look for a smaller plan.')+'</div>';
+  $('checks').innerHTML=line.map(l=>'<li><b class="'+(l[0]?'y':'n')+'">'+(l[0]?'Yes':'No')+'</b> <b>'+l[1]+'.</b> '+l[2]+'.</li>').join('');
+  let h='';for(let s=0;s<Math.ceil(gpus/8);s++){h+='<div class="server"><b>Server '+(s+1)+'</b><div class="gpus">';for(let g=0;g<8;g++){const i=s*8+g,on=i<gpus,copy=Math.floor(i/per),st=Math.floor(i%per/v.tp);h+='<div class="gpu'+(on?' on c'+copy:'')+'">'+(on?'<span>Copy '+(copy+1)+'</span><span>'+(v.pp>1?'Stage '+(st+1):v.tp>1?'Slice '+(i%v.tp+1):'All')+'</span>':'Free')+'</div>'}h+='</div></div>'}
+  $('servers').innerHTML=h;
+}
+function open(i){k=i;v={tp:CASES[i].start[0],pp:CASES[i].start[1],dp:CASES[i].start[2]};
+  $('form').innerHTML=FIELDS.map(([id,t,o])=>'<label class="f"><span>'+t+'</span><select id="'+id+'">'+o.map(x=>'<option'+(x===v[id]?' selected':'')+'>'+x+'</option>').join('')+'</select></label>').join('');draw()}
+$('tabs').innerHTML=CASES.map(c=>'<button class="btn" type="button">'+c.t+'</button>').join('');
+document.querySelectorAll('#tabs button').forEach((b,i)=>b.onclick=()=>open(i));
+$('form').addEventListener('change',e=>{v[e.target.id]=+e.target.value;draw()});
+open(0);
+</script>
+
+<script>
+/* Course frame: report this page's height and follow the course theme. */
+(function(){
+  if(parent===window)return;
+  function send(){parent.postMessage({lab:1,height:Math.ceil(document.body.getBoundingClientRect().height)+4},"*");}
+  new ResizeObserver(send).observe(document.body);addEventListener("load",send);
+  addEventListener("message",function(e){if(e.source!==parent||!e.data||!("labTheme" in e.data))return;
+    if(e.data.labTheme)document.documentElement.dataset.theme=e.data.labTheme;else delete document.documentElement.dataset.theme;});
+})();
+</script>
+</body></html>

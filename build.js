@@ -32,6 +32,8 @@ dynamo:'Separate prefill from decode: how NVIDIA Dynamo coordinates many vLLM en
 project:'Design a complete LLM service in one written plan: load, memory, GPUs, security, deployment and monitoring.',
 'just-curious':'How does a chatbot write its answer? Three short lessons with labs on tokens, models, GPUs and why the text appears word by word.',
 'run-a-model':'Run your own language model with vLLM: nine lessons to start a server, choose a model, test it and pick the right GPU.',
+'choose-gpus':'Which GPUs does a language model need, and how many? A free path of 9 lessons on memory, H200 servers, TP, PP, copies and cost.',
+'plan-gpus':'Plan the GPUs for a large language model in five steps: tensor parallelism, pipeline parallelism, copies, GPUs and servers, with a lab.',
 'vllm-engine':'How the vLLM engine works: a free path of 9 short lessons with labs on the scheduler, the KV cache, the startup log and the settings.',
 'tune-engine':'Read the vLLM startup log and choose max-model-len, max-num-seqs and other engine settings, with a lab that has four broken servers.',
 glossary:'Short, plain explanations of vLLM, GPU and LLM inference words, from batching and KV cache to TTFT and weights.'};
