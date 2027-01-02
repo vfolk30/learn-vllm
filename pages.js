@@ -14,7 +14,7 @@ const text=s=>s.replace(/```\n?([\s\S]*?)```/g,(_,c)=>`<div class="code"><button
 
 /* A link to a page of the course. data-id lets course.js switch pages when it runs inside a frame. */
 const to=id=>`href="${root}${id==='home'?'index.html':`lessons/${id}.html`}" data-id="${id}"`;
-const mins=l=>l.min+' min'+(l.hands?' + '+l.hands:'');
+const mins=l=>l.min+' min'+(l.hands?` + ${l.hands} practice`:'');
 /* The whole path of a question, with the parts that a lesson is about marked. The gateway joins in lesson 13. */
 const PARTS_OF_PATH=[['user','User','asks'],['gateway','Gateway','checks'],['server','Server','receives'],['engine','Engine','plans'],['gpu','GPU','runs the model'],['answer','Answer','goes back']];
 const HERE={'plan-gateway':['gateway'],'plan-gpus':['gpu'],'tune-engine':['engine','gpu'],'first-server':['server'],'choose-model':['gpu'],'memory-bound':['gpu'],scheduler:['engine'],loadtest:['user','server'],quality:['answer'],sizing:['gpu'],'gpu-node':['gpu'],parallelism:['gpu'],features:['engine','answer'],gateway:['gateway'],routing:['gateway'],cost:['gpu'],security:['gateway','server'],deploy:['server'],operations:['gpu'],upgrade:['gpu'],dynamo:['engine','gpu']};
@@ -22,14 +22,14 @@ function path(id){
   const here=HERE[id]||[],n=LESSONS.findIndex(l=>l.id===id),names=here.map(h=>'the '+PARTS_OF_PATH.find(p=>p[0]===h)[1].replace(/^[A-Z](?!PU)/,c=>c.toLowerCase()));
   return `<figure class="path"><ol>${PARTS_OF_PATH.filter(p=>p[0]!=='gateway'||n>=12||id==='plan-gateway').map(([k,t,d])=>`<li${here.includes(k)?' class="here"':''}><b>${t}</b><span>${d}</span></li>`).join('')}</ol><figcaption>${here.length?`You are here: <b>${names.join(' and ')}</b>.`:'This lesson covers the whole path.'}${id==='gateway'?' The gateway is new from this lesson on.':''}</figcaption></figure>`;
 }
-/* One card for each path, from short to long. The last one is the whole course. */
+/* One small card for each path, from short to long. The last one is the whole course. */
 const time=a=>{const m=a.reduce((x,l)=>x+l.min,0),h=a.reduce((x,l)=>x+(l.hands||0),0),f=x=>x<90?`${x} minutes`:`${Math.round(x/60)} hours`;return 'About '+f(m)+(h?`, plus ${f(h)} of practice`:'')};
+const PATH_ICONS={'just-curious':'<path d="M9.2 9a3 3 0 1 1 4.3 2.7c-1 .5-1.5 1.2-1.5 2.3M12 17.5v.1"/><circle cx="12" cy="12" r="9.5"/>','run-a-model':'<path d="M7 4.5v15l12-7.5z"/>','choose-gpus':'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 2.5V6M14 2.5V6M10 18v3.5M14 18v3.5M2.5 10H6M2.5 14H6M18 10h3.5M18 14h3.5"/>','vllm-engine':'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>','share-models':'<circle cx="8" cy="12" r="4"/><path d="M12 12h9.5M18 12v3.5"/>',all:'<path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.5v14"/>'};
 function ways(){
-  const card=(who,what,a,href,n=percent(a.flatMap(steps)))=>`<li><a ${href}><h3>${who}</h3><p>${what}</p><p class="do"><b>${a.length===LESSONS.length?`All ${a.length}`:a.length} lessons</b><span>${time(a)}</span></p><span class="go">${n===100?'Finished':n?`Continue, ${n}% done`:'Start'}${icon('<path d="M5 12h14M13 6l6 6-6 6"/>',18)}</span></a></li>`;
-  return `<h2>What do you want to do?</h2><p>Choose a card. It guides you through only the lessons that you need.</p><ul class="cards pick">`+
-  TOPICS.map(t=>card(t.who,t.sum,t.items.map(x=>byId(x[0])),to(t.id))).join('')+
-  card('I run a service for others','Secure it, deploy it, watch it and repair it. This is the full course.',LESSONS,toStep(ALL.find(s=>!done[s.key])||ALL[0]))+
-  `</ul>`;
+  const card=(k,t,a,href,n=percent(a.flatMap(steps)))=>`<li><a ${href}>${icon(PATH_ICONS[k],26)}<b>${t}</b><span class="go">${n===100?'Finished':n?`${n}% done`:a.length+' lessons'}</span></a></li>`;
+  return `<h2>Choose your path</h2><ul class="pick">`+
+  TOPICS.map(t=>card(t.id,t.t,t.items.map(x=>byId(x[0])),to(t.id))).join('')+
+  card('all','Full course',LESSONS,toStep(ALL.find(s=>!done[s.key])||ALL[0]))+`</ul>`;
 }
 /* Every lesson has steps: the lesson, a lab (if there is one) and a quiz. done holds a key for each finished step. */
 const steps=l=>[['',l.t],...(l.lab?[['lab','Lab: '+l.labName]]:[]),['quiz',l.ex?'Exercises and quiz':'Quiz']].map(([part,t])=>({l,part,t,key:l.id+(part&&'/'+part)}));
@@ -55,10 +55,9 @@ function home(){
   const F=TOPICS.find(t=>t.id===following),onPath=F&&F.items.flatMap(x=>steps(byId(x[0]))).find(s=>!done[s.key]);
   const next=onPath||ALL.find(s=>!done[s.key])||ALL[0],n=ALL.some(s=>done[s.key]);
   let k=0;
-  return `<section class="hero"><div><h1>Learn how vLLM serves language models</h1><p>Start from zero. Run your own AI chat server, find out how many people it can serve, and learn to fix it when it breaks.</p><p class="cta"><a class="btn" ${toStep(next)}${onPath?' data-keep':''}>${n||onPath?`Continue: ${number(next.l)?'lesson '+number(next.l):'extra lesson'}${next.part?', '+(next.part==='lab'?'lab':'quiz'):''}`:'Start lesson 1'}</a><span>${onPath?`Your path: ${F.t}`:'Free and open source. No GPU needed.'}</span></p></div></section>
-  <div class="wide">${n?bar(' of the full course'):''}${ways()}
-  <h2>What you need</h2><p>No experience with AI or GPUs. Choose a card above, or start at lesson 1 and go in order. The labs run in your browser and need no GPU. To run a real server, use the free Google Colab notebook in lesson 3, or your own Linux machine with an NVIDIA GPU.</p><p>The times are estimates for a beginner. "20 min + 35" means 20 minutes for the lesson and its lab, and 35 more if you also practise on a real server.</p>
-  <h2>All lessons</h2>${PARTS.map((p,i)=>`<section class="part"><div><h3>${p}</h3><p>${PART_NOTES[i]}</p></div><ol class="list">`+LESSONS.filter(l=>l.part===p).map(l=>`<li><a ${to(l.id)}><i${left(l)?'':' class="ok"'}>${++k&&left(l)?k:icon(TICK,14)}</i><span><b>${l.t}</b><span>${l.sum}</span></span><em>${left(l)?mins(l):'Done'}</em></a></li>`).join('')+'</ol></section>').join('')}</div>`;
+  return `<section class="hero"><div><h1>Learn how vLLM serves language models</h1><p>Start from zero. Free. No GPU needed.</p></div><p class="cta"><a class="btn" ${toStep(next)}${onPath?' data-keep':''}>${n||onPath?`Continue: ${number(next.l)?'lesson '+number(next.l):'extra lesson'}${next.part?', '+(next.part==='lab'?'lab':'quiz'):''}`:'Start lesson 1'}</a>${onPath?`<span>Your path: ${F.t}</span>`:''}</p></section>
+  <div class="wide">${ways()}
+  <h2>All lessons</h2>${n?bar():''}${PARTS.map(p=>{const ls=LESSONS.filter(l=>l.part===p);return `<details class="part"><summary><b>${p.replace(/^Part \d: /,'')}</b><span>${ls.length} lessons</span>${icon('<path d="M6 9l6 6 6-6"/>',18)}</summary><ol class="list">`+ls.map(l=>`<li><a ${to(l.id)}><i${left(l)?'':' class="ok"'}>${++k&&left(l)?k:icon(TICK,14)}</i><b>${l.t}</b><em>${left(l)?l.min+' min':'Done'}</em></a></li>`).join('')+'</ol></details>'}).join('')}</div>`;
 }
 /* The first page of a path: what you learn, and the lessons in order with the reason for each. */
 function overview(){
