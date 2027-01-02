@@ -1,0 +1,154 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Repair five gateways</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap">
+<style>
+
+:root {
+  --bg:#eef2f5; --panel:#ffffff; --ink:#14202b; --muted:#566676; --line:#d5dde4;
+  --accent:#0b6e8a; --accent-ink:#ffffff;
+  --ok:#1d7448; --ok-bg:#e2f2e9; --warn:#8f5b00; --warn-bg:#fcefd2; --crit:#b3261e; --crit-bg:#fae3e1; --info:#1b57a8; --info-bg:#e1ecfa; --idle:#6b7a88; --idle-bg:#edf1f4;
+  --mem:#1b57a8; --work:#1d7448; --pipe:#0b6e8a;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#0e151b; --panel:#151f28; --ink:#e5ecf2; --muted:#92a3b2; --line:#2a3946; --accent:#4fb3d1; --accent-ink:#06222c;
+  --ok:#62d09a; --ok-bg:#153325; --warn:#f0b64a; --warn-bg:#3a2d12; --crit:#ff8d84; --crit-bg:#3d1b19; --info:#80b6f6; --info-bg:#15294a; --idle:#93a3b1; --idle-bg:#1b2833;
+  --mem:#80b6f6; --work:#62d09a; --pipe:#4fb3d1; color-scheme:dark; } }
+:root[data-theme="dark"] {
+  --bg:#0e151b; --panel:#151f28; --ink:#e5ecf2; --muted:#92a3b2; --line:#2a3946; --accent:#4fb3d1; --accent-ink:#06222c;
+  --ok:#62d09a; --ok-bg:#153325; --warn:#f0b64a; --warn-bg:#3a2d12; --crit:#ff8d84; --crit-bg:#3d1b19; --info:#80b6f6; --info-bg:#15294a; --idle:#93a3b1; --idle-bg:#1b2833;
+  --mem:#80b6f6; --work:#62d09a; --pipe:#4fb3d1; color-scheme:dark; }
+* { box-sizing:border-box; }
+body { background:var(--bg); color:var(--ink); font:14px/1.5 var(--sans); margin:0; }
+.wrap { max-width:1040px; margin:0 auto; padding-block:22px 40px; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px)); display:flex; flex-direction:column; gap:16px; }
+h1 { font-size:24px; line-height:1.2; margin:0; letter-spacing:-0.01em; text-wrap:balance; }
+h2 { font-size:16px; margin:0 0 8px; } p { margin:0 0 8px; }
+.sub { color:var(--muted); max-width:70ch; margin-top:6px; } .muted { color:var(--muted); } .small { font-size:12px; }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; min-width:0; }
+.two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; }
+@media (max-width:760px) { .two { grid-template-columns:minmax(0,1fr); } }
+.presets { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.btn { font:inherit; font-weight:500; border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:6px; padding:7px 12px; cursor:pointer; }
+.btn:hover { border-color:var(--accent); } .btn[aria-pressed="true"] { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.f { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); margin-bottom:12px; min-width:0; } .f b { color:var(--ink); font-weight:600; }
+input[type=range] { width:100%; }
+input[type=number] { width:100%; font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+.diagram { width:100%; height:auto; display:block; }
+.diagram text { font-family:var(--sans); fill:var(--ink); font-size:13px; }
+.diagram .m { fill:var(--muted); font-size:12px; }
+.banner { border-radius:6px; padding:10px 12px; font-weight:500; margin:12px 0; }
+.banner.mem { background:var(--info-bg); color:var(--info); } .banner.cmp { background:var(--ok-bg); color:var(--ok); }
+.metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+.metric { border:1px solid var(--line); border-radius:6px; padding:8px 10px; min-width:0; }
+.metric .k { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+.metric .v { font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; line-height:1.3; } .metric .d { font-size:12px; color:var(--muted); }
+table { border-collapse:collapse; width:100%; font-size:13px; }
+th { text-align:left; font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); padding:6px 8px; border-bottom:1px solid var(--line); }
+td { padding:6px 8px; border-bottom:1px solid var(--line); } td.n { text-align:right; font-variant-numeric:tabular-nums; }
+.scroll { overflow-x:auto; }
+.chart text { font-family:var(--sans); fill:var(--muted); font-size:12px; } .chart .grid { stroke:var(--line); stroke-width:1; }
+.chart .bar { fill:var(--accent); } .chart .ref { stroke:var(--warn); stroke-width:2; stroke-dasharray:5 4; } .chart .lbl { fill:var(--ink); font-size:12px; font-weight:600; }
+.quote { border-left:3px solid var(--accent); padding:4px 12px; font-style:italic; margin-top:10px; }
+.rb { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:8px; }
+.banner.bad { background:var(--crit-bg); color:var(--crit); }
+:root { --s1:#257de0; --s2:#f47230; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --s1:#338ced; --s2:#e76624; } }
+:root[data-theme="dark"] { --s1:#338ced; --s2:#e76624; }
+@media (max-width:600px) { .plot .chart text { font-size:21px; } }
+.legend { display:flex; flex-wrap:wrap; gap:6px 18px; font-size:13px; margin-bottom:8px; } .legend i { display:inline-block; width:18px; height:3px; margin-right:7px; vertical-align:middle; } .legend .dash { background:none; border-top:2px dashed var(--ink); height:0; }
+.plot { position:relative; } .chart { width:100%; height:auto; display:block; touch-action:pan-y; }
+.tip { position:absolute; top:8px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 10px; font-size:13px; pointer-events:none; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; margin-bottom:10px; }
+.opts { display:flex; flex-wrap:wrap; gap:8px; } details summary { cursor:pointer; padding:8px 0; font-weight:500; } .btn { min-height:44px; }
+.f{font-size:14px}.f select{font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--line);padding:6px 8px;width:100%}
+.metric .k{text-transform:none;letter-spacing:0;font-size:13px}.metric .d{font-size:13px}
+table.res{width:100%;border-collapse:collapse;font-size:15px}.res th,.res td{text-align:left;vertical-align:top;padding:9px 10px 9px 0;border-bottom:1px solid var(--line)}.res th{font-size:13px;color:var(--muted)}.res b.y{color:var(--ok)}.res b.n{color:var(--crit)}
+</style>
+<link rel="stylesheet" href="lab.css">
+
+<main class="wrap">
+  <header><h1>Repair five gateways</h1>
+  <p class="sub">Each gateway has a problem. Change the settings and see what each team gets. This is a small calculation, not a real gateway. The teams and the servers are those of the lesson.</p></header>
+  <section class="panel">
+    <h2>1. Choose a problem</h2>
+    <div class="presets" id="tabs"></div>
+    <p id="story" style="margin:0"></p>
+  </section>
+  <section class="panel">
+    <h2>2. Change the settings</h2>
+    <div class="grid" id="form"></div>
+    <button class="btn" id="reset" type="button">Reset this problem</button>
+  </section>
+  <section class="panel">
+    <h2>3. See what happens</h2>
+    <div id="verdict" aria-live="polite"></div>
+    <div style="overflow-x:auto"><table class="res"><thead id="th"></thead><tbody id="rows"></tbody></table></div>
+  </section>
+</main>
+<script>
+const $=i=>document.getElementById(i),n=x=>x.toLocaleString('en-US'),CAP=252,TOK=302400;
+/* Each case: fields [id, label, [[value, text],...], start value] and run(v), which returns the rows [who, what, result, good] and a verdict. */
+const CASES=[
+  {t:'1. One team slows everybody',s:'A program of the website team has an error and sends the same question again and again: 600 requests per minute. The servers can do 252 per minute for all teams. Protect the others, but keep the normal 120 requests of the website.',
+   f:[['rpm','Requests per minute for the website',[[0,'No limit'],[400,'400'],[150,'150'],[20,'20']],0]],
+   run(v){const w=v.rpm?Math.min(600,v.rpm):600,all=w+70,over=all>CAP;return{rows:[
+     ['Website',n(600)+' requests',n(w)+' accepted, '+n(600-w)+' refused with 429',w>=120&&!over],
+     ['Support','60 requests',over?'Accepted, but they wait in a long queue':'All answered in time',!over],
+     ['Legal','10 requests',over?'Accepted, but they wait in a long queue':'All answered in time',!over]],
+     ok:!over&&w>=120,msg:over?'The servers get '+n(all)+' requests per minute, but can do '+CAP+'.':w<120?'The others are safe, but the website normally needs 120 requests per minute.':'The servers get '+all+' requests per minute and can do '+CAP+'. The error in the program still needs a repair.'}}},
+  {t:'2. Few requests, long waits',s:'Legal sends 20 requests per minute, and that is allowed. But each request holds a contract of 15,000 tokens. The servers can do about 302,000 tokens per minute for all teams. Protect the others, but let normal requests of 1,200 tokens through.',
+   f:[['rpm','Requests per minute for legal',[[0,'No limit'],[20,'20'],[10,'10']],20],['tpm','Tokens per minute for legal',[[0,'No limit'],[300000,'300,000'],[24000,'24,000'],[1000,'1,000']],0]],
+   run(v){let c=v.rpm?Math.min(20,v.rpm):20;if(v.tpm)c=Math.min(c,Math.floor(v.tpm/15000));const t=c*15000+216000,over=t>TOK,low=v.tpm&&v.tpm<1200;return{rows:[
+     ['Legal','20 long contracts',c+' accepted, '+(20-c)+' refused with 429',!over&&!low],
+     ['Legal','One normal request',low?'Refused with 429':'Accepted',!low],
+     ['Website and support','180 normal requests, 216,000 tokens',over?'Accepted, but they wait in a long queue':'All answered in time',!over]],
+     ok:!over&&!low,msg:over?'The servers get '+n(t)+' tokens per minute, which is too much.':low?'The others are safe, but this limit is smaller than one normal request.':'The servers get '+n(t)+' tokens per minute. Legal can send the long contracts one after another.'}}},
+  {t:'3. Restricted data leaves',s:'The server for legal stops at night. In the morning you see that contracts went to an outside API. Make sure that this cannot happen, and that legal can still work when one server fails.',
+   f:[['srv','Servers behind chat-restricted',[['one','1 own server'],['two','2 own servers'],['mix','1 own and 1 rented server']],'one'],['fb','Fallback for chat-restricted',[['out','Outside API'],['none','None, return an error']],'out']],
+   run(v){const day=v.srv==='mix'?['Some go to the rented server',false]:['Own servers',true],one=v.srv==='two'?['The other own server answers',true]:v.srv==='mix'?['The rented server answers',false]:v.fb==='out'?['The outside API answers',false]:['An error. Legal cannot work',false],all=v.fb==='out'?['The outside API answers',false]:['An error. No data leaves',true];return{rows:[
+     ['Legal','A normal day',...day],['Legal','One own server is down',...one],['Legal','All servers of the name are down',...all]],
+     ok:v.srv==='two'&&v.fb==='none',msg:v.srv==='mix'?'The gateway shares requests between all servers of a name. The rented one is outside your company.':v.fb==='out'?'Restricted data can still go to the outside API.':v.srv==='one'?'The data is safe, but legal stops when one server fails.':'One server can fail, and no contract leaves the company.'}}},
+  {t:'4. The limit is not kept',s:'Support has a limit of 80 requests per minute. One day it sends 200 in a minute, and 160 are accepted. Make the gateway keep the limit. It must also keep working when one gateway stops.',
+   f:[['gw','Gateways',[[1,'1'],[2,'2'],[3,'3']],2],['cnt','Where requests are counted',[['own','In each gateway'],['redis','Together, in Redis']],'own']],
+   run(v){const a=Math.min(200,v.cnt==='own'?80*v.gw:80);return{rows:[
+     ['Support','200 requests, limit 80',a+' accepted, '+(200-a)+' refused with 429',a===80],
+     ['All teams','One gateway stops',v.gw>1?'Another gateway answers':'Nobody gets an answer',v.gw>1]],
+     ok:a===80&&v.gw>1,msg:a>80?'Each of the '+v.gw+' gateways counts only its own requests, so together they accept '+a+'.':v.gw<2?'The limit is kept, but everything depends on one gateway.':'All gateways use the same counter, and one of them can stop. Redis is now important too, so watch it.'}}},
+  {t:'5. The budget does nothing',s:'Support has a budget of $250 per month for our own model. An error makes it send 1,200 million tokens in a month instead of 360 million. The gateway shows a cost of $0 and refuses nothing. Make the budget work, but keep normal use possible.',
+   f:[['pr','Price of our own model, per million tokens',[[0,'No price'],[.5,'$0.50'],[5,'$5.00']],0],['bud','Budget for support, per month',[[0,'No budget'],[100,'$100'],[250,'$250'],[1000,'$1,000']],250]],
+   run(v){const m=v.pr&&v.bud?v.bud/v.pr:Infinity,use=Math.min(1200,m),normal=m>=360,stop=m<1200;return{rows:[
+     ['Support','A normal month, 360 million tokens',normal?'All answered. Cost: $'+n(360*v.pr):'Refused after '+n(m)+' million tokens',normal],
+     ['Support','The month with the error',stop?'Refused after '+n(use)+' million tokens':'All 1,200 million tokens accepted. Cost: $'+n(1200*v.pr),stop]],
+     ok:normal&&stop,msg:!v.pr?'Without a price, every request costs $0, so no budget is ever used up.':!v.bud?'The cost is counted, but nothing stops it.':!normal?'The budget is too small for a normal month.':!stop?'This budget is larger than the cost of the error.':'Normal use costs $'+n(360*v.pr)+', and the error stops at $'+n(v.bud)+'.'}}}];
+let k=0,v;
+function draw(){
+  const c=CASES[k],r=c.run(v);
+  $('story').textContent=c.s;
+  document.querySelectorAll('#tabs button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));
+  $('verdict').innerHTML='<div class="banner '+(r.ok?'cmp':'bad')+'"><b>'+(r.ok?'Repaired.':'Not yet.')+'</b> '+r.msg+'</div>';
+  $('th').innerHTML='<tr><th>Team</th><th>What happens</th><th>Result</th><th>Good?</th></tr>';
+  $('rows').innerHTML=r.rows.map(x=>'<tr><td>'+x[0]+'</td><td>'+x[1]+'</td><td>'+x[2]+'</td><td><b class="'+(x[3]?'y">Yes':'n">No')+'</b></td></tr>').join('');
+}
+function open(i){k=i;v={};CASES[i].f.forEach(f=>v[f[0]]=f[3]);
+  $('form').innerHTML=CASES[i].f.map(([id,t,o,s])=>'<label class="f"><span>'+t+'</span><select id="'+id+'">'+o.map(x=>'<option value="'+x[0]+'"'+(x[0]===s?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></label>').join('');draw()}
+$('tabs').innerHTML=CASES.map(c=>'<button class="btn" type="button">'+c.t+'</button>').join('');
+document.querySelectorAll('#tabs button').forEach((b,i)=>b.onclick=()=>open(i));
+$('form').addEventListener('change',e=>{const f=CASES[k].f.find(f=>f[0]===e.target.id);v[f[0]]=f[2].find(x=>String(x[0])===e.target.value)[0];draw()});
+$('reset').onclick=()=>open(k);
+open(0);
+</script>
+
+<script>
+/* Course frame: report this page's height and follow the course theme. */
+(function(){
+  if(parent===window)return;
+  function send(){parent.postMessage({lab:1,height:Math.ceil(document.body.getBoundingClientRect().height)+4},"*");}
+  new ResizeObserver(send).observe(document.body);addEventListener("load",send);
+  addEventListener("message",function(e){if(e.source!==parent||!e.data||!("labTheme" in e.data))return;
+    if(e.data.labTheme)document.documentElement.dataset.theme=e.data.labTheme;else delete document.documentElement.dataset.theme;});
+})();
+</script>
+</body></html>

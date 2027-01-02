@@ -1203,7 +1203,87 @@ quiz:[
 recap:[
   "First make one copy fit with TP and PP. Then calculate the copies from the traffic.",
   "TP inside a server, PP between servers.",
-  "Check memory and speed. The one that needs more copies decides."]}
+  "Check memory and speed. The one that needs more copies decides."]},
+{id:"plan-gateway",part:"Extra lesson",t:"Plan the gateway for three teams",min:30,
+sum:"Turn data rules, limits, budgets and failures into one plan, and test it.",
+pre:"Lessons 13 and 14: what a gateway does, and where data may go. Lesson 7: what a load test tells you.",
+goals:[
+  "Write a gateway plan for several teams on one page",
+  "Calculate fair limits from a load test",
+  "Test that the gateway refuses what it should refuse"],
+body:`<h2>The example</h2><p>A company has three vLLM servers of its own, all with the same model. Three teams want to use them. All numbers in this example are made up.</p><div class="scroll"><table><tr><th>Team</th><th>What it does</th><th>Data</th><th>Normal use</th></tr><tr><td>Website</td><td>A chatbot for visitors</td><td>Public</td><td>120 requests per minute</td></tr><tr><td>Support</td><td>Answers questions of staff</td><td>Internal</td><td>60 requests per minute</td></tr><tr><td>Legal</td><td>Reads contracts</td><td>Restricted</td><td>10 requests per minute</td></tr></table></div><p>A plan answers five questions: where may the data go, how much may each team send, how much may it spend, what happens when a server fails, and how do you test it?</p>
+<h2>Step 1: one model name for each kind of data</h2><p>A team asks for a model by its name, and the gateway decides which servers are behind that name. So give each kind of data its own name:</p><div class="scroll"><table><tr><th>Name</th><th>Team with access</th><th>Servers behind it</th><th>If they all fail</th></tr><tr><td><code>chat-public</code></td><td>Website</td><td>Our own</td><td>Use an outside API</td></tr><tr><td><code>chat-internal</code></td><td>Support</td><td>Our own</td><td>Return an error</td></tr><tr><td><code>chat-restricted</code></td><td>Legal</td><td>Our own</td><td>Return an error</td></tr></table></div><p>All three names use the same servers, so you need no extra GPUs. Only the rules differ. This is what it looks like in LiteLLM, with one server for each name. Write <code>chat-internal</code> like <code>chat-restricted</code>, and add one more entry for each other server:</p>
+\`\`\`
+model_list:
+  - model_name: chat-public
+    litellm_params:
+      model: hosted_vllm/vllm-learn
+      api_base: http://server-1:8000/v1
+      api_key: os.environ/VLLM_API_KEY
+      input_cost_per_token: 0.0000005    # \$0.50 per million
+      output_cost_per_token: 0.0000005
+  - model_name: chat-public-outside
+    litellm_params:
+      model: openai/name-of-the-model
+      api_base: https://api.example.com/v1
+      api_key: os.environ/OUTSIDE_API_KEY
+  - model_name: chat-restricted
+    litellm_params:
+      model: hosted_vllm/vllm-learn
+      api_base: http://server-1:8000/v1
+      api_key: os.environ/VLLM_API_KEY
+      input_cost_per_token: 0.0000005
+      output_cost_per_token: 0.0000005
+
+router_settings:
+  num_retries: 1
+  fallbacks:
+    - chat-public: [chat-public-outside]
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  database_url: os.environ/DATABASE_URL
+\`\`\`
+<p>A <b>fallback</b> is a second choice when the first one fails. Only the public name has one. The fallback starts when a server fails, not when it is busy, because a busy vLLM server normally lets requests wait.</p>
+<h2>Step 2: share the capacity</h2><p>All teams use the same servers, so one team can slow down the others. Limits prevent that. Start with a load test: one server can do 3 requests per second within the target. A request has about 1,000 tokens in and 200 out.</p><p class="f">limit for all teams = servers that must be enough x load one server can do x 0.7</p><p>One of the three servers may fail, so two must be enough. 2 x 3 x 0.7 = 4.2 requests per second, or <b>252 per minute</b>. Divide that between the teams, with more than their normal use:</p><div class="scroll"><table><tr><th>Team</th><th>Normal use</th><th>Requests per minute</th><th>Tokens per minute</th></tr><tr><td>Website</td><td>120</td><td>150</td><td>150 x 1,200 = 180,000</td></tr><tr><td>Support</td><td>60</td><td>80</td><td>80 x 1,200 = 96,000</td></tr><tr><td>Legal</td><td>10</td><td>20</td><td>20 x 1,200 = 24,000</td></tr><tr><td>Together</td><td>190</td><td>250</td><td>300,000</td></tr></table></div><p><b>Why two limits?</b> 20 requests sound harmless. But if each one holds a contract of 15,000 tokens, that is 300,000 tokens, as much as all teams together. Only the token limit stops this.</p>
+<h2>Step 3: set a budget</h2><p>LiteLLM knows the price of many paid APIs. It does not know what your own server costs, so without a price it counts \$0, and the budget never stops anybody. That is why our own servers have a price in the configuration above. If LiteLLM does not know the outside model, give it a price too.</p><p>Support sends about 10,000 requests per day. 10,000 x 1,200 tokens x 30 days = 360 million tokens per month. At \$0.50 per million that is \$180, so a budget of \$250 leaves some room.</p>
+<h2>Step 4: create the teams and the keys</h2><p>With the master key, create a team, and then a key for it. Do this for each team:</p>
+\`\`\`
+curl http://localhost:4000/team/new \\
+  -H "Authorization: Bearer \$LITELLM_MASTER_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"team_alias": "support", "models": ["chat-internal"],
+       "rpm_limit": 80, "tpm_limit": 96000,
+       "max_budget": 250, "budget_duration": "30d"}'
+
+curl http://localhost:4000/key/generate \\
+  -H "Authorization: Bearer \$LITELLM_MASTER_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"team_id": "the team_id from the first answer"}'
+\`\`\`
+<p><code>rpm</code> means requests per minute and <code>tpm</code> tokens per minute. The website team needs access to <code>chat-public</code> and to <code>chat-public-outside</code>. Legal gets only <code>chat-restricted</code>.</p>
+<h2>Step 5: test what must be refused</h2><p>A gateway that answers is not yet a safe gateway. Try what should fail. We ran this test with LiteLLM 1.115.1 and small programs in place of the model servers:</p><div class="scroll"><table><tr><th>Test</th><th>Answer of the gateway</th></tr><tr><td>A wrong key</td><td>401</td></tr><tr><td>Support asks for <code>chat-public</code></td><td>403, this team may not use the model</td></tr><tr><td>More requests than the limit</td><td>429, with the time when it may try again</td></tr><tr><td>More tokens than the limit</td><td>429</td></tr><tr><td>The budget is used up</td><td>422. The request that goes over the budget is still answered, and the next one is refused</td></tr><tr><td>Our server is down, website asks</td><td>200, answered by the outside API</td></tr><tr><td>Our server is down, legal asks</td><td>500, an error. Nothing goes outside</td></tr></table></div><p>In this test, the gateway also skipped the fallback for a key without access to the outside model. That is a second lock on the door. Do not use it as the only one: do not write a fallback for restricted data at all.</p>
+<p class="ver"><b>Other versions can give other codes.</b> Run the same tests on your own gateway, and again after each update.</p>`,
+mistake:"Testing only that the gateway answers. Its job is also to refuse, so test that with a wrong key, a wrong model and a stopped server.",
+lab:"repair-the-gateway",labName:"repair five gateways",
+steps:[
+  ["Repair gateway 1. Why is 20 requests per minute not a good limit for the website?","It protects the others, but the website normally sends 120 per minute. Most visitors would be refused. 150 leaves room for normal use."],
+  ["Repair gateway 2. Why does the limit on requests not help?","Legal sends only 20 requests, which is allowed. But each one has 15,000 tokens. The token limit measures the real work."],
+  ["Repair gateway 3. Which two changes are needed, and why is an error better than the fallback?","Two own servers behind the name, and no fallback. If everything fails, an error is annoying, but data that has left the company cannot be taken back."],
+  ["Repair gateway 4. Why can the team send 160 requests when its limit is 80?","Each gateway counts only the requests it sees, so each one allows 80. With a shared counter in Redis, they count together."],
+  ["Repair gateway 5. The budget is set. Why does it not work?","The model has no price, so each request costs $0. Give the model a price, and the budget starts to count."]],
+ex:[
+  ["Four servers, and one may fail. One server can do 5 requests per second. What is the limit for all teams together?","3 x 5 x 0.7 = 10.5 requests per second, or 630 per minute."],
+  ["A new team wants to analyse job applications. Write its row in the plan: kind of data, model name, fallback.","Applications contain personal data, so treat them as restricted until your legal team decides. The model name is <code>chat-restricted</code>. There is no fallback: when all own servers are down, the team gets an error."]],
+quiz:[
+  {q:"Two teams have different data rules but use the same servers. What do you give them?",o:["The same model name and a note in the manual","A different model name for each rule","Separate GPUs in every case"],a:1,why:"The name decides which servers and which fallback are used. The servers themselves can be shared."},
+  {q:"A team sends few requests, but the servers are slow because its prompts are very long. Which limit helps?",o:["Requests per minute","Tokens per minute","Budget per month"],a:1,why:"Tokens measure the work. The number of requests does not show how long they are."},
+  {q:"Your own server has no price in the gateway. What does a monthly budget do?",o:["It stops the team after 30 days","It uses the price of the nearest API","Nothing, because every request costs $0"],a:2,why:"The gateway adds up cost. Without a price there is nothing to add."}],
+recap:[
+  "One model name for each kind of data.",
+  "Limits come from a load test, with one server missing.",
+  "Limit requests and tokens, and give your own model a price.",
+  "Test what the gateway must refuse."]}
 ];
 /* Paths through the course for one goal. The home page shows a card for each one. Each item is a lesson and the reason it is in the path.
    notes fill the gap when a lesson needs something from a lesson that the path skips. */
@@ -1261,7 +1341,22 @@ items:[
   ["features","Exact formats, tools, adapters and faster answers."]],
 notes:{
   parallelism:"<b>This path skips lessons 9 and 10.</b> You need three things from them. A <b>node</b> is one server, often with 8 GPUs. <b>NVLink</b> is the fast connection between the GPUs inside a node, and the network between nodes is much slower. <b>Usable memory</b> is the part of a GPU that is left for weights and cache.",
-  features:"<b>This path skips lesson 8.</b> You need one thing from it: a <b>test set</b> is a fixed list of questions with known answers. Run it before and after every change."}}
+  features:"<b>This path skips lesson 8.</b> You need one thing from it: a <b>test set</b> is a fixed list of questions with known answers. Run it before and after every change."}},
+{id:"share-models",t:"Gateway",who:"I want to share a model with teams",h:"Share a model safely with a gateway",
+sum:"Give each team a key, set limits and decide where data may go.",
+goals:["Explain what a gateway does between the users and the GPUs","Calculate limits that protect every team","Keep restricted data on your own servers, even when they fail","Write a plan for several teams and test it"],
+items:[
+  ["basics","The few words you need first."],
+  ["prompt-journey","What one request costs the GPU."],
+  ["first-server","What a request to vLLM looks like, and what its key does."],
+  ["scheduler","Why requests wait when too many people ask."],
+  ["loadtest","How much one server can do. The limits come from this."],
+  ["gateway","Keys, limits, retries and budgets in one place."],
+  ["routing","Which data may go to which server."],
+  ["security","How to close the doors around the gateway."],
+  ["plan-gateway","A full plan for three teams, with tests."]],
+notes:{
+  scheduler:"<b>This path skips lesson 5.</b> You need one thing from it: to write a token, the GPU must read all the weights. It can use one read for many users together, so serving them together is much faster than one after the other. This is called <b>batching</b>."}}
 ];
 const GLOSSARY=[
   ["Access group","A named set of models in LiteLLM that a key may use."],
@@ -1293,6 +1388,7 @@ const GLOSSARY=[
   ["Egress","Data that leaves a cloud or a network. Many clouds charge for it."],
   ["Embedding model","A model that turns text into a list of numbers, used to search for similar texts."],
   ["Engine","The part of vLLM that loads the model and runs it on the GPU. The server around it receives questions and sends answers."],
+  ["Fallback","The second choice that a gateway uses when the first server or model fails."],
   ["Fine-tuning","Training a finished model a little more, for one task or style."],
   ["FP32, FP16, FP8","Number formats that use 4, 2 and 1 bytes. Divide the bits by 8."],
   ["Goodput","The requests or work that meet the target, not counting the rest."],
@@ -1321,6 +1417,7 @@ const GLOSSARY=[
   ["Probe","A regular health check of a pod."],
   ["Prometheus and Grafana","Tools that collect metrics and draw them as charts."],
   ["Quantisation","Storing weights with fewer bits to save memory."],
+  ["Rate limit","The most requests or tokens that a team may send in one minute."],
   ["RDMA","Letting a network card read and write memory directly, without the CPU."],
   ["Reasoning model","A model that writes out its thinking before it gives the answer."],
   ["Redis","A small and fast database, often used to share counters between programs."],
